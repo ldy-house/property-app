@@ -406,7 +406,7 @@ body{font-family:'Hiragino Kaku Gothic Pro','Yu Gothic','Meiryo',sans-serif;back
   <div class="bld-wrap" id="lbld-wrap"></div>
   </div>
   <div id="view-ledger" style="display:none;">
-    <div style="display:flex;gap:6px;padding:10px 20px 0;"><button class="lgt on" id="lgt-owner" onclick="lgSetTab('owner')">オーナー別の台帳</button><button class="lgt" id="lgt-alloc" onclick="lgSetTab('alloc')">入出金の振分け<span id="lgt-n"></span></button><button class="lgt" id="lgt-chk" onclick="lgSetTab('chk')">家賃の入金確認</button></div>
+    <div style="display:flex;gap:6px;padding:10px 20px 0;"><button class="lgt on" id="lgt-owner" onclick="lgSetTab('owner')">オーナー別の台帳</button><button class="lgt" id="lgt-alloc" onclick="lgSetTab('alloc')">入出金の振分け<span id="lgt-n"></span></button><button class="lgt" id="lgt-chk" onclick="lgSetTab('chk')">家賃の入金確認</button><button class="lgt" id="lgt-inv" onclick="lgSetTab('inv')">管理料の請求書</button></div>
     <div id="lg-over">
       <div class="stats-bar">
         <div class="stat-item"><div class="stat-num" id="lgs-n">0</div><div class="stat-label">対象のオーナー</div></div>
@@ -442,6 +442,18 @@ body{font-family:'Hiragino Kaku Gothic Pro','Yu Gothic','Meiryo',sans-serif;back
         <span style="font-size:11px;color:var(--sub);">賃料＋共益費の想定額と入金を月ごとに照合。行で台帳を開きます</span><span id="chk-ex" style="font-size:11px;color:#6A1B9A;margin-left:8px;"></span>
       </div>
       <div style="padding:14px 20px;"><div class="lg-wrap" id="chk-list"></div></div>
+    </div>
+    <div id="lg-inv" style="display:none;">
+      <div class="toolbar">
+        <label style="font-size:12px;font-weight:700;">対象月 <input type="month" id="inv-tm" onchange="renderInv()"/></label>
+        <select id="inv-tf" onchange="renderInv()"><option value="inv">請求方式のオーナーだけ</option><option value="all">すべてのオーナー</option></select>
+        <span style="font-size:11px;color:var(--sub);">想定額＝契約中の区分の賃料＋管理費・共益費。管理料は「精算の設定」の計算方法で算出します</span>
+      </div>
+      <div style="padding:14px 20px;">
+        <div class="lg-wrap" id="inv-list"></div>
+        <div class="lg-h">発行済みの請求書</div>
+        <div class="lg-wrap" id="inv-hist" style="max-height:none;"></div>
+      </div>
     </div>
     <div id="lg-det" style="display:none;">
       <div class="lg-head" id="lg-head"></div>
@@ -1107,6 +1119,34 @@ body{font-family:'Hiragino Kaku Gothic Pro','Yu Gothic','Meiryo',sans-serif;back
   </div>
 </div>
 
+<!-- 管理料の請求書 -->
+<div class="modal-bg" id="inv-modal">
+  <div class="modal wide">
+    <div class="modal-head"><div><h3>管理料の請求書を作成</h3><div class="modal-sub" id="inv-sub"></div></div><button class="modal-close" onclick="closeInv()">✕</button></div>
+    <div class="modal-body">
+      <div class="fs">
+        <div class="fg"><div class="fr"><label>対象月</label><input type="month" id="inv-m" onchange="invReload()"/></div><div class="fr"><label>請求書番号</label><input id="inv-no"/></div></div>
+        <div class="fg"><div class="fr"><label>発行日</label><input type="date" id="inv-issue"/></div><div class="fr"><label>支払期限</label><input type="date" id="inv-due"/></div></div>
+      </div>
+      <div class="fs">
+        <div class="fs-title">請求の対象（チェックを外すと除外）</div>
+        <div id="inv-units" style="overflow:auto;max-height:260px;"></div>
+        <div class="days-auto" id="inv-calc" style="margin:8px 0;"></div>
+        <div class="fr"><label>管理料（税込・円）※自動計算の結果。直接直せます</label><input id="inv-fee" type="number" min="0" oninput="invFeeTouch()"/></div>
+      </div>
+      <div class="fs">
+        <div class="fr"><label>適格請求書の登録番号（例：T1234567890123）</label><input id="inv-regno"/></div>
+        <div class="fr"><label>振込先（請求書に印字。次回から初期値になります）</label><textarea id="inv-bank" placeholder="○○銀行 ○○支店 普通 1234567 カ）エルディーワイ"></textarea></div>
+        <div class="fr"><label>備考</label><textarea id="inv-memo"></textarea></div>
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button class="btn" onclick="closeInv()">キャンセル</button>
+      <button class="btn btn-gold" onclick="doInv()">発行して表示</button>
+    </div>
+  </div>
+</div>
+
 <!-- 出納：精算設定 -->
 <div class="modal-bg" id="lgs-modal">
   <div class="modal">
@@ -1409,7 +1449,7 @@ window.migrateCompany=async function(){
   }catch(e){alert('失敗: '+e.message);console.error(e);}
   showLoading(false);
 };
-function stopSync(){unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];rb=[];ru=[];rl=[];rsl=[];rdp=[];properties=[];applyCo();}
+function stopSync(){unsubs.forEach(f=>{try{f();}catch(e){}});unsubs=[];rb=[];ru=[];rl=[];rsl=[];rdp=[];rinv=[];properties=[];applyCo();}
 function startSync(){
   stopSync();
   // 1社だけの権限の人は、その会社のデータだけを問い合わせる（ルール側でも同じ条件で制限できる）
@@ -1421,6 +1461,7 @@ function startSync(){
   unsubs.push(onSnapshot(q('managed_settlements'),snap=>{rsl=snap.docs.map(d=>({id:d.id,...d.data()}));render();},onErr));
   unsubs.push(onSnapshot(q('managed_company'),snap=>{rco={};snap.docs.forEach(d=>{rco[d.id]=d.data();});allowedCo=normCo(userCoRaw);if(coSel!=='all'&&!allowedCo.includes(coSel))coSel='all';applyCo();renderCoFilter();render();},onErr));
   unsubs.push(onSnapshot(q('managed_deposits'),snap=>{rdp=snap.docs.map(d=>({id:d.id,...d.data()}));render();},onErr));
+  unsubs.push(onSnapshot(q('managed_invoices'),snap=>{rinv=snap.docs.map(d=>({id:d.id,...d.data()}));render();},onErr));
   // 在庫物件は LDY の権限がある人だけ読み込む
   if(allowedCo.includes('LDY'))unsubs.push(onSnapshot(collection(db,'properties'),snap=>{properties=snap.docs.map(d=>({id:d.id,...d.data()}));render();},onErr));
 }
@@ -4526,16 +4567,18 @@ function fillLgFilters(){
 function renderLedger(){
   const v=document.getElementById('view-ledger');if(!v||v.style.display==='none')return;
   if(lgOwner&&!curGroup())lgOwner=null;
-  const al=lgTab==='alloc',ck=lgTab==='chk',ow=!al&&!ck;
+  const al=lgTab==='alloc',ck=lgTab==='chk',iv=lgTab==='inv',ow=!al&&!ck&&!iv;
   document.getElementById('lgt-owner').className='lgt'+(ow?' on':'');
   document.getElementById('lgt-alloc').className='lgt'+(al?' on':'');
   document.getElementById('lgt-chk').className='lgt'+(ck?' on':'');
+  document.getElementById('lgt-inv').className='lgt'+(iv?' on':'');
   const n=depOpen().length;document.getElementById('lgt-n').textContent=n?'（未振分け '+n+'件）':'';
   document.getElementById('lg-over').style.display=(ow&&!lgOwner)?'':'none';
   document.getElementById('lg-det').style.display=(ow&&lgOwner)?'':'none';
   document.getElementById('lg-alloc').style.display=al?'':'none';
   document.getElementById('lg-chk').style.display=ck?'':'none';
-  if(al)renderAlloc();else if(ck)renderChk();else if(lgOwner)renderLgDetail();else renderLgOver();
+  document.getElementById('lg-inv').style.display=iv?'':'none';
+  if(al)renderAlloc();else if(ck)renderChk();else if(iv)renderInv();else if(lgOwner)renderLgDetail();else renderLgOver();
 }
 // ---- 家賃の入金確認（対象月ごとに、想定額と入金額を突き合わせる） ----
 const CHK_ST={none:['未入金','background:#C62828;color:#fff;',0],short:['不足','background:#E65100;color:#fff;',1],over:['多い・二重の疑い','background:#6A1B9A;color:#fff;',2],ok:['入金OK','background:#E8F5E9;color:#2E7D32;',3]};
@@ -4591,7 +4634,7 @@ function renderLgDetail(){
   document.getElementById('lg-head').innerHTML='<button class="btn btn-sm" onclick="lgBack()">← オーナー一覧</button><b style="font-size:15px;color:var(--navy);">'+esc(g.name)+'</b><span class="rb-co '+esc(g.co)+'">'+esc(g.co)+'</span>'+
     '<span style="font-size:11px;color:var(--sub);">建物：'+esc(g.blds.map(b=>b.name||'').join('、'))+'　精算：'+esc((CYC[set.settleCycle]||['未設定'])[0])+(set.settleNote?'（'+esc(set.settleNote)+'）':'')+'　振込手数料：'+((+set.xferFee)?'¥'+yen0(set.xferFee):'なし')+(next?'　次回の目安：'+esc(next.replace(/-/g,'/')):'')+'</span>'+
     '<span style="margin-left:auto;font-size:11px;color:var(--sub);">預り金残高</span><span class="lg-bal'+negCls(run)+'">¥'+yen0(run)+'</span>'+
-    '<button class="btn btn-gold btn-sm" onclick="openLgEntry()">＋ 入出金を追加</button><button class="btn btn-navy btn-sm" onclick="openLgImp()">Excelから取込</button><button class="btn btn-navy btn-sm" onclick="openYj()">弥生出力</button><button class="btn btn-navy btn-sm" onclick="openLgStl()">精算する'+(open?'（未精算 '+open+'件）':'')+'</button><button class="btn btn-sm" onclick="openLgSettings()">精算の設定</button>';
+    '<button class="btn btn-gold btn-sm" onclick="openLgEntry()">＋ 入出金を追加</button><button class="btn btn-navy btn-sm" onclick="openLgImp()">Excelから取込</button><button class="btn btn-navy btn-sm" onclick="openYj()">弥生出力</button><button class="btn btn-navy btn-sm" onclick="openLgStl()">精算する'+(open?'（未精算 '+open+'件）':'')+'</button><button class="btn btn-navy btn-sm" onclick="openInv()">管理料の請求書</button><button class="btn btn-sm" onclick="openLgSettings()">精算の設定</button>';
   const fb=document.getElementById('lg-bld').value,fu=document.getElementById('lg-unit').value,fc=document.getElementById('lg-cat').value,ff=document.getElementById('lg-from').value,ft=document.getElementById('lg-to').value,fo=document.getElementById('lg-unsettled').checked;
   const rows=all.filter(e=>(!fb||e.bldId===fb)&&(!fu||(fu==='__none'?!e.unitId:e.unitId===fu))&&(!fc||e.cat===fc)&&(!ff||(e.date||'')>=ff)&&(!ft||(e.date||'')<=ft)&&(!fo||!e.stlId));
   const sm=k=>rows.reduce((a,e)=>a+(+e[k]||0),0);
@@ -5145,10 +5188,150 @@ window.doLgImp=async function(){
   showLoading(false);
 };
 
+// ===== 管理料の請求書 =====
+let rinv=[],ivDraft=null;
+const eom=(iso,n)=>{const p=iso.split('-').map(Number);return new Date(Date.UTC(p[0],p[1]+n,0)).toISOString().slice(0,10);};
+const invOf=(g,m)=>rinv.filter(i=>i.ownerKey===g.key&&i.month===m);
+const invBreak=fee=>{const tax=Math.floor(fee*10/110);return {tax,net:fee-tax};};
+const invFm=m=>String(m||'').replace(/^(\d{4})-(\d{1,2})$/,(x,a,b)=>a+'年'+(+b)+'月');
+function invUnits(g,m){
+  return g.blds.filter(b=>b.biz!=='lodging'&&b.consignStatus!=='ended').flatMap(b=>
+    units.filter(u=>u.bldId===b.id&&unitActive(u,m)).sort(byName).map(u=>({u,b,amt:unitExpected(u,m).total,inc:true})));
+}
+function invRateTxt(set){
+  if(set.feeCalc==='manual')return '';
+  const r=+set.feeRate||0,p=set.feeTax2==='incl'?Math.round(r/1.1*100)/100:r;
+  return '賃料・共益費の'+p+'％'+(+set.feeMin?'（最低'+yen0(set.feeMin)+'円）':'');
+}
+const invNextNo=(co,m)=>'INV-'+co+'-'+m.replace('-','')+'-'+String(rinv.filter(i=>i.company===co&&i.month===m).length+1).padStart(2,'0');
+function invBadge(i){
+  if(i.status==='paid')return '<span class="lg-badge ok">入金済'+(i.paidDate?' '+esc(i.paidDate.slice(5).replace('-','/')):'')+'</span>';
+  if(i.dueDate&&i.dueDate<todayJ())return '<span class="lg-badge due">期限超過</span>';
+  return '<span class="lg-badge">発行済（未入金）</span>';
+}
+function renderInv(){
+  const mi=document.getElementById('inv-tm');if(!mi.value)mi.value=todayJ().slice(0,7);
+  const m=mi.value,only=document.getElementById('inv-tf').value==='inv';
+  const okCo=c=>allowedCo.includes(c)&&(coSel==='all'||coSel===c);
+  const CF={remit:'集金代行',invoice:'請求'};
+  const rows=lgGroups().filter(g=>okCo(g.co)&&g.blds.some(b=>b.biz!=='lodging'&&b.consignStatus!=='ended')).map(g=>{
+    const set=ownerSettings(g),us=invUnits(g,m),base=us.reduce((a,r)=>a+r.amt,0);
+    return {g,set,n:us.length,base,fee:base>0?lgFeeCalc(set,base):0,iss:invOf(g,m)};
+  }).filter(r=>!only||r.set.cashflow==='invoice');
+  document.getElementById('inv-list').innerHTML=rows.length?'<table class="lg-table" style="min-width:900px;"><tr><th>オーナー</th><th>建物</th><th>資金フロー</th><th class="n">対象の室数</th><th class="n">対象の合計</th><th class="n">管理料（税込・目安）</th><th>この月の請求書</th><th></th></tr>'+
+    rows.map(r=>'<tr><td><b>'+esc(r.g.name)+'</b> <span class="rb-co '+esc(r.g.co)+'">'+esc(r.g.co)+'</span></td><td>'+esc(r.g.blds.map(b=>b.name||'').join('、'))+'</td><td>'+esc(CF[r.set.cashflow]||'未設定')+'</td><td class="n">'+r.n+'</td><td class="n">'+yen0(r.base)+'</td><td class="n">'+(r.fee?yen0(r.fee):'—')+'</td>'+
+      '<td>'+(r.iss.length?r.iss.map(i=>'<a href="#" onclick="invShow(\''+i.id+'\');return false">'+esc(i.no)+'</a> '+invBadge(i)).join('<br>'):'<span style="color:#999;">未発行</span>')+'</td>'+
+      '<td><button class="btn btn-sm btn-navy" onclick="openInv(\''+r.g.blds[0].id+'\',\''+m+'\')">'+(r.iss.length?'もう1通作成':'作成')+'</button></td></tr>').join('')+'</table>'
+    :'<div style="padding:30px;text-align:center;color:#999;">対象のオーナーがいません（「すべてのオーナー」に切り替えると、集金代行のオーナーも作成できます）</div>';
+  const hist=rinv.filter(i=>okCo(i.company)).sort((a,b)=>String(b.issueDate||'').localeCompare(String(a.issueDate||''))||String(b.no||'').localeCompare(String(a.no||'')));
+  document.getElementById('inv-hist').innerHTML=hist.length?'<table class="lg-table" style="min-width:900px;"><tr><th>請求書番号</th><th>発行日</th><th>オーナー</th><th>対象月</th><th class="n">請求額（税込）</th><th>支払期限</th><th>状態</th><th></th></tr>'+
+    hist.map(i=>'<tr><td>'+esc(i.no)+'</td><td>'+esc(String(i.issueDate||'').replace(/-/g,'/'))+'</td><td>'+esc(i.ownerName||'')+'</td><td>'+esc(invFm(i.month))+'</td><td class="n">'+yen0(i.fee)+'</td><td>'+esc(String(i.dueDate||'').replace(/-/g,'/'))+'</td><td>'+invBadge(i)+'</td>'+
+      '<td style="white-space:nowrap;"><button class="btn btn-sm btn-navy" onclick="invShow(\''+i.id+'\')">表示</button> <button class="btn btn-sm" onclick="invPaid(\''+i.id+'\','+(i.status==='paid'?'false':'true')+')">'+(i.status==='paid'?'入金済みを戻す':'入金済みにする')+'</button> <button class="btn btn-sm btn-red" onclick="invDel(\''+i.id+'\')">削除</button></td></tr>').join('')+'</table>'
+    :'<div style="padding:18px;text-align:center;color:#999;">まだ発行していません。</div>';
+}
+window.renderInv=renderInv;
+window.openInv=function(bid,m){
+  const g=bid?lgGroupOfBld(bid):curGroup();if(!g)return;
+  const ci=rco[g.co]||{};
+  ivDraft={key:g.key,m:m||todayJ().slice(0,7),touched:false,rows:[]};
+  setVal('inv-m',ivDraft.m);setVal('inv-issue',todayJ());setVal('inv-due',eom(todayJ(),1));
+  setVal('inv-regno',ci.invoiceNo||'');setVal('inv-bank',ci.invoiceBank||'');setVal('inv-memo','');
+  document.getElementById('inv-sub').textContent=g.name+'（'+g.co+'）';
+  invReload();
+  document.getElementById('inv-modal').classList.add('open');
+};
+window.closeInv=function(){document.getElementById('inv-modal').classList.remove('open');};
+window.invReload=function(){
+  const g=lgGroup(ivDraft.key);if(!g)return;
+  ivDraft.m=dv('inv-m')||ivDraft.m;ivDraft.rows=invUnits(g,ivDraft.m);ivDraft.touched=false;
+  setVal('inv-no',invNextNo(g.co,ivDraft.m));
+  invRender();
+};
+function invCalcText(){
+  const g=lgGroup(ivDraft.key),set=ownerSettings(g),fee=numOrNull(dv('inv-fee'))||0,b=invBreak(fee);
+  document.getElementById('inv-calc').innerHTML=(set.feeCalc==='manual'?'管理料の自動計算は設定されていません（「精算の設定」で設定できます）。金額を入力してください。':
+    '対象の合計 ¥'+yen0(ivDraft.base)+'　'+esc(invRateTxt(set))+(set.feeTax2==='excl'?' ＋消費税10%':'')+' ＝ 自動計算 ¥'+yen0(ivDraft.calc))+
+    '<br>請求額（税込）<b>¥'+yen0(fee)+'</b>（税抜 ¥'+yen0(b.net)+' ＋ 消費税 ¥'+yen0(b.tax)+'）';
+}
+function invRender(){
+  const g=lgGroup(ivDraft.key);if(!g)return;
+  const set=ownerSettings(g),rows=ivDraft.rows;
+  ivDraft.base=rows.filter(r=>r.inc).reduce((a,r)=>a+r.amt,0);
+  ivDraft.calc=ivDraft.base>0?lgFeeCalc(set,ivDraft.base):0;
+  if(!ivDraft.touched)setVal('inv-fee',ivDraft.calc||'');
+  document.getElementById('inv-units').innerHTML=rows.length?'<table class="lg-table" style="min-width:520px;"><tr><th></th><th>建物</th><th>区分</th><th>入居者</th><th class="n">賃料＋管理費・共益費</th></tr>'+
+    rows.map((r,i)=>'<tr style="'+(r.inc?'':'opacity:.45;')+'"><td><input type="checkbox" '+(r.inc?'checked ':'')+'onchange="invToggle('+i+',this.checked)"/></td><td>'+esc(r.b.name||'')+'</td><td>'+esc(r.u.name||'')+'</td><td>'+esc(r.u.tenant||'')+'</td><td class="n">'+yen0(r.amt)+'</td></tr>').join('')+'</table>'
+    :'<div style="padding:14px;color:#999;">この月に契約中の区分がありません。管理料は直接入力してください。</div>';
+  invCalcText();
+}
+window.invToggle=function(i,v){if(ivDraft.rows[i]){ivDraft.rows[i].inc=v;invRender();}};
+window.invFeeTouch=function(){ivDraft.touched=true;invCalcText();};
+window.doInv=async function(){
+  const g=lgGroup(ivDraft.key);if(!g)return;
+  const fee=numOrNull(dv('inv-fee'))||0,m=ivDraft.m,no=dv('inv-no'),issue=dv('inv-issue'),due=dv('inv-due');
+  if(!m){alert('対象月を入力してください');return;}
+  if(fee<=0){alert('管理料を入力してください');return;}
+  if(!no||!issue||!due){alert('請求書番号・発行日・支払期限を入力してください');return;}
+  if(rinv.some(i=>i.company===g.co&&i.no===no)){alert('同じ請求書番号がすでにあります。番号を変えてください');return;}
+  if(invOf(g,m).length&&!confirm(invFm(m)+'分の請求書はすでに発行されています。もう1通作成しますか？'))return;
+  const set=ownerSettings(g),sel=ivDraft.rows.filter(r=>r.inc),b=invBreak(fee),me=(auth.currentUser||{}).email||'';
+  const inv={company:g.co,ownerKey:g.key,ownerName:g.name,ownerType:g.ownerType,ownerAddr:(g.blds.find(x=>x.ownerAddr)||{}).ownerAddr||'',
+    bldIds:g.blds.map(x=>x.id),month:m,no,issueDate:issue,dueDate:due,base:ivDraft.base,rateTxt:invRateTxt(set),fee,net:b.net,tax:b.tax,
+    lines:sel.map(r=>({bn:r.b.name||'',un:r.u.name||'',tenant:r.u.tenant||'',amt:r.amt})),
+    regNo:dv('inv-regno'),bank:dv('inv-bank'),memo:dv('inv-memo'),status:'issued',paidDate:'',createdAt:serverTimestamp(),by:me};
+  showLoading(true);
+  try{
+    const ref=doc(collection(db,'managed_invoices')),batch=writeBatch(db);
+    batch.set(ref,inv);
+    batch.set(doc(db,'managed_company',g.co),{company:g.co,invoiceNo:inv.regNo,invoiceBank:inv.bank},{merge:true});
+    await batch.commit();
+    closeInv();showInvoice({...inv,id:ref.id,createdAt:null});
+  }catch(e){alert('発行に失敗しました: '+e.message+(/permission/i.test(e.message)?'\n\nFirestoreのセキュリティルールに managed_invoices の許可を追加してください。':''));console.error(e);}
+  showLoading(false);
+};
+window.invShow=function(id){const i=rinv.find(x=>x.id===id);if(i)showInvoice(i);};
+window.invPaid=async function(id,v){try{await updateDoc(doc(db,'managed_invoices',id),{status:v?'paid':'issued',paidDate:v?todayJ():''});}catch(e){alert('更新に失敗しました: '+e.message);}};
+window.invDel=async function(id){
+  const i=rinv.find(x=>x.id===id);if(!i)return;
+  if(!confirm('請求書「'+i.no+'」の控えを削除します。元に戻せません。'))return;
+  try{await deleteDoc(doc(db,'managed_invoices',id));}catch(e){alert('削除に失敗しました: '+e.message);}
+};
+function showInvoice(inv){
+  const ci=coInfo(inv.company),fd=d=>d?String(d).replace(/-/g,'/'):'';
+  const lines=(inv.lines||[]).map(l=>'<tr><td>'+esc(l.bn)+'</td><td>'+esc(l.un)+'</td><td>'+esc(l.tenant)+'</td><td class="n">'+yen0(l.amt)+'</td></tr>').join('');
+  const html='<!DOCTYPE html><html lang="ja"><head><meta charset="UTF-8"><title>請求書 '+esc(inv.no)+'</title><style>'+
+    '@page{size:A4 portrait;margin:12mm}*{box-sizing:border-box}body{margin:0;background:#e9ecf3;font-family:"Hiragino Kaku Gothic Pro","Yu Gothic",Meiryo,sans-serif;color:#1a1a2e;font-size:12px;line-height:1.5;-webkit-print-color-adjust:exact;print-color-adjust:exact}'+
+    '.bar{padding:8px 12px}.bar button{padding:8px 18px;font-size:13px}'+
+    '.paper{width:210mm;margin:8px auto 24px;background:#fff;padding:14mm;box-shadow:0 0 8px rgba(0,0,0,.2)}'+
+    'h1{margin:0 0 10px;text-align:center;font-size:24px;letter-spacing:.6em;text-indent:.6em;color:#1B2A6B;border-bottom:3px double #C9A84C;padding-bottom:6px}'+
+    '.two{display:flex;gap:16px;margin:12px 0}.two>div{flex:1}.to{font-size:16px;font-weight:700;border-bottom:1px solid #333;padding-bottom:3px}'+
+    '.meta{text-align:right;font-size:11px;color:#555}table{border-collapse:collapse;width:100%}td,th{border:1px solid #9aa3b8;padding:4px 8px}th{background:#EEF1F8;color:#1B2A6B}'+
+    '.n{text-align:right;white-space:nowrap}.c{text-align:center}.tot td{background:#F5F6FA;font-weight:700}.h{font-weight:700;color:#1B2A6B;margin:14px 0 4px;border-left:4px solid #C9A84C;padding-left:8px}'+
+    '.amt{margin:10px 0;padding:8px 14px;border:2px solid #1B2A6B;display:flex;justify-content:space-between;align-items:baseline}.amt b{font-size:22px;color:#1B2A6B}'+
+    '.kv td:first-child{background:#EEF1F8;color:#1B2A6B;font-weight:700;width:1%;white-space:nowrap}tr{page-break-inside:avoid}'+
+    '@media print{body{background:#fff}.bar{display:none}.paper{margin:0;padding:0;box-shadow:none}}</style></head><body>'+
+    '<div class="bar"><button onclick="window.print()">印刷 / PDFで保存（A4 縦）</button></div><div class="paper">'+
+    '<h1>請求書</h1><div class="meta">請求書番号：'+esc(inv.no)+'　発行日：'+esc(fd(inv.issueDate))+'</div>'+
+    '<div class="two"><div><div class="to">'+esc(inv.ownerName)+(inv.ownerType==='法人'?' 御中':' 様')+'</div>'+(inv.ownerAddr?'<div style="margin-top:4px;">'+esc(inv.ownerAddr)+'</div>':'')+'<div style="margin-top:8px;">下記のとおりご請求申し上げます。</div></div>'+
+    '<div><b>'+esc(ci.name)+'</b><br>'+(ci.zip?'〒'+esc(ci.zip)+' ':'')+esc(ci.addr)+'<br>TEL '+esc(ci.tel)+(ci.fax?'　FAX '+esc(ci.fax):'')+(inv.regNo?'<br>登録番号 '+esc(inv.regNo):'')+'</div></div>'+
+    '<div class="amt"><span>ご請求金額（税込）</span><b>¥'+yen0(inv.fee)+'</b></div>'+
+    '<table><tr><th>内容</th><th>税率</th><th>金額（税抜）</th></tr>'+
+    '<tr><td>賃貸管理料（'+esc(invFm(inv.month))+'分）'+(inv.rateTxt?'<br><span style="font-size:10px;color:#555;">算定：対象 '+(inv.lines||[]).length+'室の合計 ¥'+yen0(inv.base)+'　'+esc(inv.rateTxt)+'</span>':'')+'</td><td class="c">10％</td><td class="n">'+yen0(inv.net)+'</td></tr>'+
+    '<tr><td colspan="2" class="n">消費税（10％対象 ¥'+yen0(inv.net)+'）</td><td class="n">'+yen0(inv.tax)+'</td></tr>'+
+    '<tr class="tot"><td colspan="2" class="n">合計（税込）</td><td class="n">'+yen0(inv.fee)+'</td></tr></table>'+
+    '<table class="kv" style="margin-top:12px;"><tr><td>お支払期限</td><td>'+esc(fd(inv.dueDate))+'</td></tr><tr><td>お振込先</td><td style="white-space:pre-wrap;">'+esc(inv.bank||'')+'</td></tr><tr><td>備考</td><td style="white-space:pre-wrap;height:3em;vertical-align:top;">'+esc(inv.memo||'')+'</td></tr></table>'+
+    ((inv.lines||[]).length?'<div class="h">算定の対象（賃料＋管理費・共益費）</div><table><tr><th>建物</th><th>区分</th><th>入居者</th><th>金額</th></tr>'+lines+'<tr class="tot"><td colspan="3" class="c">合計</td><td class="n">'+yen0(inv.base)+'</td></tr></table>':'')+
+    '</div></body></html>';
+  const w=window.open('','_blank');
+  if(!w){alert('請求書を開けませんでした。ポップアップのブロックを解除してください。');return;}
+  w.document.write(html);w.document.close();
+}
+
 // ===== 入金状況の表示（出納帳から。編集はしない） =====
 function feeMonthsOf(bid){
   const m={};const gg=lgGroupOfBld(bid);const ids=gg?gg.ids:new Set([bid]);
   rl.filter(e=>ids.has(e.bldId)&&e.cat==='mgmt_fee'&&(+e.feeAmt||0)>0).forEach(e=>{const k=e.month||(e.date||'').slice(0,7);if(k)m[k]=true;});
+  if(gg)rinv.filter(i=>i.ownerKey===gg.key&&i.status==='paid'&&i.month).forEach(i=>{m[i.month]=true;});
   return m;
 }
 function renderRentRO(){
