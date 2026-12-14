@@ -2518,7 +2518,7 @@ window.render=function(){
   list.sort((a,b)=>{
     if(sortVal==='rent-desc')return bldRent(b)-bldRent(a);
     if(sortVal==='unit-desc')return unitsOf(b.id).length-unitsOf(a.id).length;
-    return(a.name||'').localeCompare(b.name||'','ja');
+    return(a.name||'').localeCompare(b.name||'','ja',{numeric:true});
   });
 
   document.getElementById('count-info').textContent=list.length+'棟表示中 / 全'+blds.length+'棟・区分'+units.length+'件';
