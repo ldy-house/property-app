@@ -373,9 +373,16 @@ body{font-family:'Hiragino Kaku Gothic Pro','Yu Gothic','Meiryo',sans-serif;back
       <option>契約中</option><option>解約予告中</option><option>募集中</option><option>退去済</option>
     </select>
     <select id="f-sort" onchange="render()">
-      <option value="name">ビル名順</option>
-      <option value="rent-desc">月額合計：高い順</option>
-      <option value="unit-desc">区分数：多い順</option>
+      <option value="name-asc">ビル名：昇順</option>
+      <option value="name-desc">ビル名：降順</option>
+      <option value="rent-desc">月額合計：高い順（降順）</option>
+      <option value="rent-asc">月額合計：低い順（昇順）</option>
+      <option value="unit-desc">区分数：多い順（降順）</option>
+      <option value="unit-asc">区分数：少ない順（昇順）</option>
+      <option value="vacant-desc">空室数：多い順（降順）</option>
+      <option value="vacant-asc">空室数：少ない順（昇順）</option>
+      <option value="start-desc">管理開始日：新しい順（降順）</option>
+      <option value="start-asc">管理開始日：古い順（昇順）</option>
     </select>
     <label style="font-size:12px;"><input type="checkbox" id="f-ended" onchange="render()"/> 管理委託が終了した物件も表示</label><button class="btn btn-sm" onclick="toggleAll(true)">すべて展開</button>
     <button class="btn btn-sm" onclick="toggleAll(false)">すべて閉じる</button>
@@ -2499,7 +2506,7 @@ window.render=function(){
   renderLedger();
   const kw=(document.getElementById('f-keyword').value||'').trim().toLowerCase();
   const st=document.getElementById('f-status').value||'';
-  const sortVal=document.getElementById('f-sort').value||'name';
+  const sortVal=document.getElementById('f-sort').value||'name-asc';
 
   let list=blds.filter(b=>{
     const us=unitsOf(b.id);
@@ -2515,10 +2522,24 @@ window.render=function(){
   const actU=u=>u.status==='契約中'||u.status==='解約予告中';
   const bldRent=b=>unitsOf(b.id).filter(actU).reduce((s,u)=>s+(+u.rent||0)+(+u.kanri||0),0);
   const bldSplit=b=>{let r=0,k=0;unitsOf(b.id).filter(actU).forEach(u=>{r+=+u.rent||0;k+=+u.kanri||0;});return [r,k];};
+  const vacantN=b=>unitsOf(b.id).filter(u=>u.status==='募集中').length;
+  const byBldName=(a,b)=>(a.name||'').localeCompare(b.name||'','ja',{numeric:true});
+  const [sKey,sDir]=sortVal.split('-');
+  const dir=sDir==='desc'?-1:1;
   list.sort((a,b)=>{
-    if(sortVal==='rent-desc')return bldRent(b)-bldRent(a);
-    if(sortVal==='unit-desc')return unitsOf(b.id).length-unitsOf(a.id).length;
-    return(a.name||'').localeCompare(b.name||'','ja',{numeric:true});
+    let r=0;
+    if(sKey==='rent')r=bldRent(a)-bldRent(b);
+    else if(sKey==='unit')r=unitsOf(a.id).length-unitsOf(b.id).length;
+    else if(sKey==='vacant')r=vacantN(a)-vacantN(b);
+    else if(sKey==='start'){
+      const sa=a.start||'',sb=b.start||'';
+      if(!sa&&!sb)return byBldName(a,b);
+      if(!sa)return 1;   // 開始日が未入力のビルは昇順・降順どちらでも末尾
+      if(!sb)return -1;
+      r=sa.localeCompare(sb);
+    }
+    else return dir*byBldName(a,b);
+    return dir*r||byBldName(a,b);
   });
 
   document.getElementById('count-info').textContent=list.length+'棟表示中 / 全'+blds.length+'棟・区分'+units.length+'件';
