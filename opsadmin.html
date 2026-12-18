@@ -2036,6 +2036,13 @@ function lgEntEdit(k,i){
   attBox(lgKind(k),i,c.files)+
   '<div style="text-align:right;margin-top:6px;"><button type="button" class="btn btn-sm btn-red" onclick="lgDel('+a+')">このやり取りを削除</button></div></div></details>';
 }
+function lgPullSel(k,cid){
+  const ents=lgArr(k),cs=logCases[k],loose=ents.map((e,i)=>i).filter(i=>!(ents[i].cid&&cs.some(x=>x.id===ents[i].cid)));
+  if(!loose.length)return'';
+  return '<div class="fr" style="margin-top:6px;"><label>まとめていないやり取りをこの出来事に入れる</label><select onchange="lgPull(\''+k+'\','+'this.value,\''+cid+'\')"><option value="">選んでください（'+loose.length+'件）</option>'+
+    loose.map(i=>{const e=ents[i],s=lgPv(e.content);return '<option value="'+i+'">'+esc((e.imp==='h'?'★':e.imp==='l'?'▽':'')+(e.date||'—')+(e.time?' '+e.time:'')+(e.method?' ['+e.method+']':'')+(s?' '+s.slice(0,24)+(s.length>24?'…':''):''))+'</option>';}).join('')+'</select></div>';
+}
+window.lgPull=function(k,i,cid){const c=lgArr(k)[+i];if(i===''||!c)return;c.cid=cid;lgOpen.add(cid);renderLog(k);};
 function lgCaseEdit(k,ci){
   const c=logCases[k][ci],imp=LG_IMP[c.imp],a='\''+k+'\','+ci,ids=lgArr(k).map((e,i)=>i).filter(i=>lgArr(k)[i].cid===c.id),done=c.status==='完了';
   return '<details class="lg-case'+(done?' lg-done':'')+(c.imp==='h'?' lg-h':c.imp==='l'?' lg-l':'')+'"'+(lgOpen.has(c.id)?' open':'')+' ontoggle="lgTog2(this,\''+c.id+'\')">'+
@@ -2045,7 +2052,7 @@ function lgCaseEdit(k,ci){
   '<div class="fr"><label>重要度</label><select onchange="lgCSet('+a+',\'imp\',this.value)">'+[['','通常'],['h','★重要（高）'],['l','▽低']].map(o=>'<option value="'+o[0]+'"'+((c.imp||'')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div></div>'+
   '<div class="fr"><label>事態の説明（何が起きたか・経緯）</label><textarea style="height:70px;" oninput="lgCU('+a+',\'summary\',this.value,this)">'+esc(c.summary||'')+'</textarea></div>'+attBox('case:'+k,ci,c.files)+
   '<div style="text-align:right;margin-top:6px;"><button type="button" class="btn btn-sm" onclick="lgDelCase('+a+')">まとめを解除</button></div></div>'+
-  '<div class="lg-ents">'+ids.map(i=>lgEntEdit(k,i)).join('')+'</div>'+
+  '<div class="lg-ents">'+ids.map(i=>lgEntEdit(k,i)).join('')+'</div>'+lgPullSel(k,c.id)+
   '<button type="button" class="btn btn-sm btn-navy" style="margin-top:6px;" onclick="lgAddIn(\''+k+'\',\''+c.id+'\')">＋ この出来事にやり取りを追加</button></details>';
 }
 function renderLog(k){
