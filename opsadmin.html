@@ -334,6 +334,8 @@ body{font-family:'Hiragino Kaku Gothic Pro','Yu Gothic','Meiryo',sans-serif;back
 .lg-body{margin-top:6px;}
 .lg-ents{margin-top:4px;}
 .lg-loose-t{font-size:10px;font-weight:700;color:var(--sub);margin:10px 0 2px;}
+.lg-case.lg-h,.lg-c.lg-h{border-left-color:var(--red);background:#FFF8F7;}
+.lg-case.lg-l,.lg-c.lg-l{opacity:.65;}
 </style>
 </head>
 <body>
@@ -1998,7 +2000,8 @@ function lgEntView(c){
 function lgCaseView(cs,ents){
   ents=ents.slice().sort((a,b)=>((a.date||'')+(a.time||'')).localeCompare((b.date||'')+(b.time||'')));
   const done=cs.status==='完了',hi=ents.some(e=>e.imp==='h'),last=ents.reduce((m,e)=>(e.date||'')>m?(e.date||''):m,''),k=encodeURIComponent('lgc:'+cs.id);
-  return '<details class="lg-c'+(done?' lg-done':'')+'"'+(openDet.has(k)?' open':'')+' ontoggle="lgTog(this,\''+k+'\')"><summary><span class="lg-st '+(done?'d':'o')+'">'+(done?'完了':'対応中')+'</span>'+(hi?'<span class="lg-badge" style="color:#C62828;background:#FDECEA;">★重要あり</span>':'')+'<b>'+esc(cs.title||'（無題の出来事）')+'</b><span class="lg-cnt">'+ents.length+'件'+(last?'・最終 '+esc(last):'')+'</span><span class="lg-pv">'+esc(lgPv(cs.summary))+'</span></summary>'+
+  const cimp=LG_IMP[cs.imp];
+  return '<details class="lg-c'+(done?' lg-done':'')+(cs.imp==='h'?' lg-h':cs.imp==='l'?' lg-l':'')+'"'+(openDet.has(k)?' open':'')+' ontoggle="lgTog(this,\''+k+'\')"><summary><span class="lg-st '+(done?'d':'o')+'">'+(done?'完了':'対応中')+'</span>'+(cimp?'<span class="lg-badge" style="color:'+cimp[1]+';background:'+cimp[2]+';">'+cimp[0]+'</span>':(hi?'<span class="lg-badge" style="color:#C62828;background:#FDECEA;">★重要あり</span>':''))+'<b>'+esc(cs.title||'（無題の出来事）')+'</b><span class="lg-cnt">'+ents.length+'件'+(last?'・最終 '+esc(last):'')+'</span><span class="lg-pv">'+esc(lgPv(cs.summary))+'</span></summary>'+
     (cs.summary?'<div class="lg-sum">'+esc(cs.summary)+'</div>':'')+attViewHtml(cs.files)+ents.map(lgEntView).join('')+'</details>';
 }
 function lgViewHtml(ents,cases){
@@ -2006,7 +2009,7 @@ function lgViewHtml(ents,cases){
   const by={},loose=[];
   ents.forEach(e=>{if(e.cid&&cases.some(c=>c.id===e.cid))(by[e.cid]=by[e.cid]||[]).push(e);else loose.push(e);});
   const lastOf=c=>(by[c.id]||[]).reduce((m,e)=>(e.date||'')>m?(e.date||''):m,'');
-  const cs=cases.slice().sort((a,b)=>((a.status==='完了')-(b.status==='完了'))||lastOf(b).localeCompare(lastOf(a)));
+  const rk=c=>c.imp==='h'?0:c.imp==='l'?2:1,cs=cases.slice().sort((a,b)=>((a.status==='完了')-(b.status==='完了'))||(rk(a)-rk(b))||lastOf(b).localeCompare(lastOf(a)));
   loose.sort((a,b)=>((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||'')));
   return cs.map(c=>lgCaseView(c,by[c.id]||[])).join('')+(cs.length&&loose.length?'<div class="lg-loose-t">出来事にまとめていないやり取り</div>':'')+loose.map(lgEntView).join('');
 }
@@ -2034,11 +2037,12 @@ function lgEntEdit(k,i){
   '<div style="text-align:right;margin-top:6px;"><button type="button" class="btn btn-sm btn-red" onclick="lgDel('+a+')">このやり取りを削除</button></div></div></details>';
 }
 function lgCaseEdit(k,ci){
-  const c=logCases[k][ci],a='\''+k+'\','+ci,ids=lgArr(k).map((e,i)=>i).filter(i=>lgArr(k)[i].cid===c.id),done=c.status==='完了';
-  return '<details class="lg-case'+(done?' lg-done':'')+'"'+(lgOpen.has(c.id)?' open':'')+' ontoggle="lgTog2(this,\''+c.id+'\')">'+
-  '<summary><span class="lg-st '+(done?'d':'o')+'">'+(done?'完了':'対応中')+'</span><b class="lg-ct">'+esc(c.title||'（無題の出来事）')+'</b><span class="lg-cnt">'+ids.length+'件</span><span class="lg-pv">'+esc(lgPv(c.summary))+'</span></summary>'+
+  const c=logCases[k][ci],imp=LG_IMP[c.imp],a='\''+k+'\','+ci,ids=lgArr(k).map((e,i)=>i).filter(i=>lgArr(k)[i].cid===c.id),done=c.status==='完了';
+  return '<details class="lg-case'+(done?' lg-done':'')+(c.imp==='h'?' lg-h':c.imp==='l'?' lg-l':'')+'"'+(lgOpen.has(c.id)?' open':'')+' ontoggle="lgTog2(this,\''+c.id+'\')">'+
+  '<summary><button type="button" class="lg-imp"'+(imp?' style="color:'+imp[1]+';background:'+imp[2]+';"':'')+' title="押すたびに 通常→重要→低 と切り替わります" onclick="event.preventDefault();event.stopPropagation();lgCImp('+a+')">'+(imp?imp[0]:'☆')+'</button><span class="lg-st '+(done?'d':'o')+'">'+(done?'完了':'対応中')+'</span><b class="lg-ct">'+esc(c.title||'（無題の出来事）')+'</b><span class="lg-cnt">'+ids.length+'件</span><span class="lg-pv">'+esc(lgPv(c.summary))+'</span></summary>'+
   '<div class="area-block lg-body"><div class="fg"><div class="fr"><label>出来事のタイトル</label><input value="'+esc(c.title||'')+'" oninput="lgCU('+a+',\'title\',this.value,this)"/></div>'+
-  '<div class="fr"><label>状況</label><select onchange="lgCSet('+a+',\'status\',this.value)">'+['対応中','完了'].map(o=>'<option'+(c.status===o?' selected':'')+'>'+o+'</option>').join('')+'</select></div></div>'+
+  '<div class="fr"><label>状況</label><select onchange="lgCSet('+a+',\'status\',this.value)">'+['対応中','完了'].map(o=>'<option'+(c.status===o?' selected':'')+'>'+o+'</option>').join('')+'</select></div>'+
+  '<div class="fr"><label>重要度</label><select onchange="lgCSet('+a+',\'imp\',this.value)">'+[['','通常'],['h','★重要（高）'],['l','▽低']].map(o=>'<option value="'+o[0]+'"'+((c.imp||'')===o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div></div>'+
   '<div class="fr"><label>事態の説明（何が起きたか・経緯）</label><textarea style="height:70px;" oninput="lgCU('+a+',\'summary\',this.value,this)">'+esc(c.summary||'')+'</textarea></div>'+attBox('case:'+k,ci,c.files)+
   '<div style="text-align:right;margin-top:6px;"><button type="button" class="btn btn-sm" onclick="lgDelCase('+a+')">まとめを解除</button></div></div>'+
   '<div class="lg-ents">'+ids.map(i=>lgEntEdit(k,i)).join('')+'</div>'+
@@ -2068,12 +2072,13 @@ window.lgU=function(k,i,f,v,el){
 window.lgSet=function(k,i,f,v){const c=lgArr(k)[i];if(c){c[f]=v;renderLog(k);}};
 window.lgImp=function(k,i){const c=lgArr(k)[i];if(c){c.imp=c.imp==='h'?'l':c.imp==='l'?'':'h';renderLog(k);}};
 window.lgDel=function(k,i){if(!confirm('このやり取りを削除しますか？（保存するまで確定しません）'))return;lgArr(k).splice(i,1);renderLog(k);};
-window.lgAddCase=function(k){const c={id:lgRid(),title:'',summary:'',status:'対応中',files:[]};logCases[k].unshift(c);lgOpen.add(c.id);renderLog(k);};
+window.lgAddCase=function(k){const c={id:lgRid(),title:'',summary:'',status:'対応中',imp:'',files:[]};logCases[k].unshift(c);lgOpen.add(c.id);renderLog(k);};
 window.lgCU=function(k,i,f,v,el){
   const c=logCases[k][i];if(!c)return;c[f]=v;
   const d=el&&el.closest('details.lg-case');if(!d)return;const s=d.querySelector('summary');
   s.querySelector('.lg-ct').textContent=c.title||'（無題の出来事）';s.querySelector('.lg-pv').textContent=lgPv(c.summary);
 };
+window.lgCImp=function(k,i){const c=logCases[k][i];if(c){c.imp=c.imp==='h'?'l':c.imp==='l'?'':'h';renderLog(k);}};
 window.lgCSet=function(k,i,f,v){const c=logCases[k][i];if(c){c[f]=v;renderLog(k);}};
 window.lgDelCase=function(k,i){
   const c=logCases[k][i];if(!c||!confirm('この出来事のまとまりを解除します。中のやり取りは「まとめていない」状態で残ります。'))return;
