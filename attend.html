@@ -91,7 +91,7 @@ a.nl{color:inherit;text-decoration:none;border-bottom:1px dotted #99a}a.nl:hover
 <div class="hdr-right"><span class="hdr-user" id="user-email"></span><small id="st2">未ログイン</small><button class="btn-logout" id="lo">ログアウト</button></div>
 </header>
 <div class="tabbar">
-<nav id="nav"><button data-t="home" class="on">ホーム</button><button data-t="book">月次出勤簿</button><button data-t="grid">全員一覧</button><button data-t="sum">集計・給与</button><button data-t="plv">有給管理</button><span class="sep"></span><button data-t="imp">取込</button><button data-t="emp">設定</button><button data-t="data">元データ</button></nav>
+<div class="row2"><button class="btn g sm" id="co1" onclick="setCo(1)">会社1</button><button class="btn g sm" id="co2" onclick="setCo(2)">会社2</button></div><span class="sep"></span><nav id="nav"><button data-t="home" class="on">ホーム</button><button data-t="book">月次出勤簿</button><button data-t="grid">全員一覧</button><button data-t="sum">集計・給与</button><button data-t="plv">有給管理</button><span class="sep"></span><button data-t="imp">取込</button><button data-t="emp">設定</button><button data-t="data">元データ</button></nav>
 <div class="hr"><button class="mb" id="mp">◀</button><input type="month" id="ym"><button class="mb" id="mn">▶</button></div>
 </div>
 <div id="login"><div class="card"><h2>勤怠管理 ログイン</h2><p class="mu">LDY 出勤簿システム</p><input type="text" id="em" placeholder="メールアドレス"><input type="password" id="pw" placeholder="パスワード"><button class="btn" id="li" style="width:100%">ログイン</button><p><small id="le" style="color:var(--bad)"></small></p></div></div>
@@ -108,6 +108,7 @@ a.nl{color:inherit;text-decoration:none;border-bottom:1px dotted #99a}a.nl:hover
 <section class="tab" id="emp"><div class="ph"><h1>設定</h1><p>社員、勤務時間、休日、一斉有給を設定します。社員は、打刻がある人が上、打刻不要の人は最後に並びます。</p></div>
 <div class="pills" id="sp"><button class="btn g on" data-p="emp">社員</button><button class="btn g" data-p="sch">勤務時間</button><button class="btn g" data-p="hol">休日</button><button class="btn g" data-p="bulk">一斉有給</button><button class="btn g" data-p="dat">データ管理</button></div>
 <div class="card" data-p="emp"><h2>社員</h2><div class="wrap"><table id="et" class="z"></table></div><p><small>登録氏名・入社日・退職日・みなし残業(h/月)・月給を入れると、出勤簿と集計に反映されます。</small></p></div>
+<div class="card" data-p="sch"><h2>会社名</h2><input type="text" id="c_name" style="width:260px"></div>
 <div class="card" data-p="sch"><h2>勤務時間(曜日別)</h2><table id="sch" class="z"></table>
 <p>半休: 午前半休の日の出勤 <input type="time" id="c_hs"> <small>(これを過ぎたら遅刻)</small>　午後半休の日の退勤 <input type="time" id="c_he"> <small>(これより前なら早退)</small></p>
 <p>グループ会社出勤時の始業 <input type="time" id="c_gs"> <small>(出勤簿の行をクリック →「グループ会社出勤」で、その日だけこの始業で遅刻判定)</small></p>
@@ -156,7 +157,11 @@ a.nl{color:inherit;text-decoration:none;border-bottom:1px dotted #99a}a.nl:hover
 <dialog id="dlg"><div id="dt"></div></dialog>
 <dialog id="pv" style="width:min(900px,96vw)"><img id="pvi" style="max-width:100%;border-radius:8px"><p style="text-align:right;margin:8px 0 0"><button class="btn g" onclick="document.getElementById('pv').close()">閉じる</button></p></dialog>
 <script>
-const K='ldy_att_v1',$=s=>document.querySelector(s);
+const CO=(()=>{try{return localStorage.getItem('ldy_att_co')==='2'?2:1}catch(e){return 1}})(),P=CO===2?'c2_':'',K='ldy_att_v1'+(CO===2?'_c2':''),$=s=>document.querySelector(s);
+const coName=n=>{try{return localStorage.getItem('ldy_att_name'+n)||'会社'+n}catch(e){return '会社'+n}};
+const myName=()=>S.cfg.coName||'会社'+CO;
+function coBar(){try{if(S.cfg.coName)localStorage.setItem('ldy_att_name'+CO,S.cfg.coName)}catch(e){}[1,2].forEach(n=>{const b=$('#co'+n);b.textContent=coName(n);b.className='btn sm '+(n===CO?'on':'g')});if(document.activeElement!==$('#c_name'))$('#c_name').value=myName()}
+function setCo(n){if(n===CO)return;if(window.CL.busy&&CL.busy()){alert('保存中です。「クラウド保存済み」になってから切り替えてください');return}try{localStorage.setItem('ldy_att_co',n)}catch(e){alert('切り替えできません');return}location.reload()}
 const DSCH=[0,1,2,3,4,5,6].map(w=>w===1?['08:45','18:00']:['09:00','18:00']);
 const DC={brk:60,hrs:160,rate:1.25,hrate:1.35,cap:60,gs:'09:30',sch:DSCH,mt:{1:'08:45'},lt:{1:'09:00'},hs:'13:00',he:'12:00'};
 const fresh=()=>({days:{},emps:{},hol:[],bulk:[],wk:[0,3],ov:{},gr:{},dc:{},dcm:{},bk:{},src:{},sl:{},pe:{},cm:{},ap:{},ck:{},rq:{},lv:[],plg:{},pla:{},ph:{},log:[],raw:{},cfg:Object.assign({},DC)});let S=fresh();
@@ -174,7 +179,7 @@ function viewU(u){$('#bu').value=u;go('book')}
 function stepU(n){const L=emps(),i=L.indexOf($('#bu').value),j=Math.min(L.length-1,Math.max(0,(i<0?0:i)+n));if(L[j]){$('#bu').value=L[j];render()}}
 let HF='all',SP='emp',PLU='',WP={days:1,lv:1,man:1,ph:1,log:1,pl:1,emp:0};
 function unlock(){document.body.classList.remove('locked');document.body.classList.toggle('ro',RO());load();render();go('home')}
-function lockUI(){window.LV='';for(const k in PC)delete PC[k];document.body.classList.remove('ro');document.body.classList.add('locked');try{localStorage.removeItem(K)}catch(e){}S=fresh();norm();RI=null;RN=-1;dirty.clear();render()}
+function lockUI(){window.LV='';for(const k in PC)delete PC[k];document.body.classList.remove('ro');document.body.classList.add('locked');try{localStorage.removeItem('ldy_att_v1');localStorage.removeItem('ldy_att_v1_c2')}catch(e){}S=fresh();norm();RI=null;RN=-1;dirty.clear();render()}
 let ym=new Date().toISOString().slice(0,7);
 const WD='日月火水木金土',pad=n=>String(n).padStart(2,'0'),hh=m=>(m/60).toFixed(2);
 const LB={ham:'午前半休',hpm:'午後半休',w:'出勤扱い',out:'在籍外',work:'出勤',half:'半休',abs:'欠勤',pl:'有給',bulk:'一斉有給',hol:'会社休日',rest:'休み',off:'休み(無給)'};
@@ -193,7 +198,7 @@ $('#mp').onclick=()=>mv(-1);$('#mn').onclick=()=>mv(1);
 if(window.addEventListener){window.addEventListener('dragover',e=>e.preventDefault());window.addEventListener('drop',e=>e.preventDefault())}
 const dz=$('#dz');dz.ondragover=e=>{e.preventDefault();dz.classList.add('on')};dz.ondragleave=()=>dz.classList.remove('on');dz.ondrop=e=>{e.preventDefault();dz.classList.remove('on');$('#file').files=e.dataTransfer.files;$('#file').dispatchEvent(new Event('change'))};
 
-$('#file').onchange=async e=>{let out=[];for(const f of e.target.files){try{const wb=XLSX.read(await f.arrayBuffer());const d=wb.Sheets['每日统计'];if(!d){out.push(f.name+': 「每日统计」シートなし');continue}
+$('#file').onchange=async e=>{if(!confirm('「'+myName()+'」に取り込みます。よろしいですか？')){e.target.value='';return}let out=[];for(const f of e.target.files){try{const wb=XLSX.read(await f.arrayBuffer());const d=wb.Sheets['每日统计'];if(!d){out.push(f.name+': 「每日统计」シートなし');continue}
 const rows=XLSX.utils.sheet_to_json(d,{header:1,defval:null});let n=0;
 for(let i=4;i<rows.length;i++){const r=rows[i],m=/^(\d\d)-(\d\d)-(\d\d)/.exec(r[5]||'');if(!r[4]||!m)continue;
 const dt='20'+m[1]+'-'+m[2]+'-'+m[3],u=String(r[4]);const em=S.emps[u]=S.emps[u]||{name:'',dept:'',pos:'',miss:0,sal:0};
@@ -214,7 +219,7 @@ for(let i=1;i<rows.length;i++){const r=rows[i];if(!r||!r[c.id]||!r[c.uid])contin
  const res=String(r[c.res]||''),pdv=String(r[c.pd]||'').trim(),sub=nd(r[c.sub])?String(r[c.sub]).slice(0,19):'',ap=nd(r[c.ap]);
  out.push({id:String(r[c.id]),u:String(r[c.uid]),name:String(r[c.nm]||'').trim(),dept:String(r[c.dp]||'').trim(),d0,d1:d1<d0?d0:d1,paid:pdv.startsWith('使用')&&!/しない|不/.test(pdv),reason:String(r[c.rs]||'').slice(0,300),ap,sub,res,ok:/一致|同意|承認|通過/.test(res)&&!/不|否|拒|取消|撤|却下/.test(res),late:!!(sub&&sub.slice(0,10)>d0)})}
 return out}
-$('#lfile').onchange=async e=>{const out=[];for(const f of e.target.files){try{const wb=XLSX.read(await f.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null}),L=parseLv(rows);
+$('#lfile').onchange=async e=>{if(!confirm('「'+myName()+'」に取り込みます。よろしいですか？')){e.target.value='';return}const out=[];for(const f of e.target.files){try{const wb=XLSX.read(await f.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null}),L=parseLv(rows);
  L.forEach(r=>{const em=S.emps[r.u]=S.emps[r.u]||{name:'',dept:'',pos:'',miss:0,sal:0};if(r.name){em.imp=em.imp||r.name;if(!em.name)em.name=r.name}if(r.dept&&!em.dept)em.dept=r.dept;const j=S.lv.findIndex(x=>x.id===r.id);if(j>=0)S.lv[j]=r;else S.lv.push(r)});
  out.push(f.name+': '+L.length+'件の休暇申請を取込(承認済 '+L.filter(r=>r.ok).length+' / 承認待ち '+L.filter(r=>lvSt(r)==='pend').length+' / 却下・取消 '+L.filter(r=>!r.ok&&lvSt(r)!=='pend').length+')')}catch(x){out.push(f.name+': 失敗 '+x.message)}}
 save();render();$('#llog').innerHTML=out.map(esc).join('<br>')+'<br><a href="#" onclick="go(\'plv\');return false" style="color:var(--pri);font-weight:600">→ 有給管理を見る</a>'};
@@ -382,6 +387,7 @@ LVP={};S.lv.forEach(r=>{if(!r.ok)eachD(r.d0,r.d1,d=>{(LVP[r.u+'|'+d]=LVP[r.u+'|'
 LVI={};S.lv.forEach(r=>{if(!r.ok)return;eachD(r.d0,r.d1,d=>{const k=r.u+'|'+d;if(!LVI[k]||(r.paid&&!LVI[k].paid))LVI[k]=r})});
 LI={};S.log.forEach(l=>{(LI[l.u+'|'+l.dt]=LI[l.u+'|'+l.dt]||[]).push(l)});
 plist('hol','#hl');plist('bulk','#bl');$('#wk').innerHTML=WD.split('').map((c,i)=>`<label style="margin-right:12px"><input type=checkbox ${S.wk.includes(i)?'checked':''} onchange="togW(${i},this.checked)">${c}</label>`).join('');
+coBar();$('#c_name').onchange=e=>{S.cfg.coName=e.target.value.trim();save();render()};
 const c=S.cfg;$('#c_brk').value=c.brk;$('#c_cap').value=c.cap;$('#c_hrate').value=c.hrate;$('#c_hrs').value=c.hrs;$('#c_rate').value=c.rate;$('#c_gs').value=c.gs;$('#c_hs').value=c.hs;$('#c_he').value=c.he;
 ['brk','hrs','rate','cap','hrate'].forEach(k=>$('#c_'+k).onchange=e=>{c[k]=+e.target.value;save();render()});$('#c_gs').onchange=e=>{c.gs=e.target.value;save();render()};$('#c_hs').onchange=e=>{c.hs=e.target.value;save();render()};$('#c_he').onchange=e=>{c.he=e.target.value;save();render()};
 $('#sch').innerHTML='<tr><th>曜日</th><th>掃除<br><small>(過ぎたら色表示のみ)</small></th><th>始業<br><small>(所定・実働の起点)</small></th><th>遅刻の基準<br><small>(過ぎたら遅刻・空欄=始業)</small></th><th>終業</th></tr>'+[1,2,3,4,5,6,0].map(w=>`<tr><td>${WD[w]}</td><td><input type=time value="${(c.mt||{})[w]||''}" onchange="setMt(${w},this.value)"></td><td><input type=time value="${c.sch[w][0]}" onchange="setS(${w},0,this.value)"></td><td><input type=time value="${(c.lt||{})[w]||''}" onchange="setLt(${w},this.value)"></td><td><input type=time value="${c.sch[w][1]}" onchange="setS(${w},1,this.value)"></td></tr>`).join('');
@@ -467,8 +473,8 @@ const COLS=[['','氏名',(u,s,e)=>nm(u)+(e.nopunch?'(打刻不要)':'')],['','�
 function sumHtml(){const gs=[];COLS.forEach(c=>{const l=gs[gs.length-1];if(l&&c[0]&&l.g===c[0])l.n++;else gs.push({g:c[0],n:1})});
 let h='<tr>'+gs.map(x=>`<th colspan=${x.n}>${x.g}</th>`).join('')+'</tr><tr>'+COLS.map(c=>`<th>${c[1]}</th>`).join('')+'</tr>';
 emps().forEach(u=>{const s=sumOf(u),e=S.emps[u];h+=`<tr${e.nopunch?' style="color:#889;background:#f3f3f6"':''}>`+COLS.map((c,i)=>`<td class="${i<2?'l':''}">${i===0?`<a href="#" class=nl onclick="viewU('${u}');return false">${esc(c[2](u,s,e))}</a>`:esc(c[2](u,s,e))}</td>`).join('')+'</tr>'});return h}
-$('#csv').onclick=()=>{FMT=1;const rows=emps().map(u=>{const s=sumOf(u),e=S.emps[u];return COLS.map(c=>c[2](u,s,e))});FMT=0;const t=[COLS.map(c=>(c[0]?c[0]+'_':'')+c[1])].concat(rows).map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='勤怠集計_'+ym+'.csv';a.click()};
-$('#bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='attendance_backup.json';a.click()};
+$('#csv').onclick=()=>{FMT=1;const rows=emps().map(u=>{const s=sumOf(u),e=S.emps[u];return COLS.map(c=>c[2](u,s,e))});FMT=0;const t=[COLS.map(c=>(c[0]?c[0]+'_':'')+c[1])].concat(rows).map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='勤怠集計_'+myName()+'_'+ym+'.csv';a.click()};
+$('#bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='attendance_backup_'+myName()+'.json';a.click()};
 $('#rs').onchange=async e=>{try{S=JSON.parse(await e.target.files[0].text());save();render()}catch(x){alert('読込失敗')}};
 $('#ym').value=ym;
 render();
@@ -487,27 +493,29 @@ CL.photoDel=id=>deleteDoc(doc(db,'att_photos',id));
 let busy=false,gen=0,tm0=null;CL.busy=()=>busy;
 CL.push=()=>{gen++;busy=true;clearTimeout(tm0);stat('保存中…');tm0=setTimeout(doPush,800)};
 async function doPush(){const g=gen;try{
- await setDoc(doc(db,'att_meta','main'),clean({emps:S.emps,hol:S.hol,bulk:S.bulk,wk:S.wk,gr:S.gr,dc:S.dc,dcm:S.dcm,bk:S.bk,src:S.src,sl:S.sl,pe:S.pe,cm:S.cm,ap:S.ap,ck:S.ck,rq:S.rq,lv:S.lv,plg:S.plg,pla:S.pla,ph:S.ph,ov:S.ov,cfg:Object.assign({},S.cfg,{sch:S.cfg.sch.map(a=>a.join('|'))}),updated:Date.now()}));
+ await setDoc(doc(db,'att_meta',P?'c2':'main'),clean({emps:S.emps,hol:S.hol,bulk:S.bulk,wk:S.wk,gr:S.gr,dc:S.dc,dcm:S.dcm,bk:S.bk,src:S.src,sl:S.sl,pe:S.pe,cm:S.cm,ap:S.ap,ck:S.ck,rq:S.rq,lv:S.lv,plg:S.plg,pla:S.pla,ph:S.ph,ov:S.ov,cfg:Object.assign({},S.cfg,{sch:S.cfg.sch.map(a=>a.join('|'))}),updated:Date.now()}));
  for(const m of [...dirty]){const days={};for(const k in S.days)if(k.split('|')[1].startsWith(m))days[k]=S.days[k];
-  await setDoc(doc(db,'att_months',m),clean({days}));
+  await setDoc(doc(db,'att_months',P+m),clean({days}));
   const rows=Object.values(S.raw).filter(r=>String(r[7]).startsWith(m)).map(r=>JSON.stringify(r));
-  await setDoc(doc(db,'att_raw',m),{rows});
-  await setDoc(doc(db,'att_log',m),clean({rows:S.log.filter(l=>l.dt.startsWith(m))}));dirty.delete(m)}
+  await setDoc(doc(db,'att_raw',P+m),{rows});
+  await setDoc(doc(db,'att_log',P+m),clean({rows:S.log.filter(l=>l.dt.startsWith(m))}));dirty.delete(m)}
  if(g===gen){busy=false;S._u=0;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
  stat('クラウド保存済み')}catch(e){stat(e.code==='permission-denied'?'権限がありません(保存できません)':'保存エラー: '+e.message,true)}}
-CL.wipeCloud=async o=>{const del=async c=>{for(const d of (await getDocs(collection(db,c))).docs)await deleteDoc(doc(db,c,d.id))};
+const mine=async c=>(await getDocs(collection(db,c))).docs.filter(d=>d.id.startsWith('c2_')===(CO===2));
+CL.wipeCloud=async o=>{const del=async c=>{for(const d of await mine(c))await deleteDoc(doc(db,c,d.id))};
  if(o.days){await del('att_months');await del('att_raw')}if(o.log)await del('att_log');for(const id of (o.photoIds||[]))await deleteDoc(doc(db,'att_photos',id))};
 CL.flush=async()=>{clearTimeout(tm0);await doPush()};
 async function pull(){stat('読込中…');try{
  const loc=window.LV!=='view'&&(S._u===1||(S._u===undefined&&HASC));
- const m=await getDoc(doc(db,'att_meta','main'));
+ const m=await getDoc(doc(db,'att_meta',P?'c2':'main'));
+ try{const o=await getDoc(doc(db,'att_meta',P?'main':'c2')),n=o.exists()&&(o.data().cfg||{}).coName;if(n)localStorage.setItem('ldy_att_name'+(3-CO),n)}catch(e){}
  if(m.exists()){const d=m.data(),mg=(a,b)=>loc?Object.assign({},a||{},b||{}):(a||{}),c=Object.assign({},d.cfg||{});if(c.sch)c.sch=c.sch.map(x=>String(x).split('|'));if(c.sch&&c.lt===undefined){if(c.mt===undefined){c.mt={};c.lt={};if(c.sch[1]&&c.sch[1][0]==='08:45'){c.mt[1]='08:45';c.lt[1]='09:00'}}else if(c.mt[1]==='08:45'&&c.sch[1]&&c.sch[1][0]==='09:00'){c.sch[1][0]='08:45';c.lt={1:'09:00'}}else c.lt={}}
   S.emps=mg(d.emps,S.emps);S.gr=mg(d.gr,S.gr);S.dc=mg(d.dc,S.dc);S.dcm=mg(d.dcm,S.dcm);S.bk=mg(d.bk,S.bk);S.src=mg(d.src,S.src);S.sl=mg(d.sl,S.sl);S.pe=mg(d.pe,S.pe);S.cm=mg(d.cm,S.cm);S.ap=mg(d.ap,S.ap);S.ck=mg(d.ck,S.ck);S.rq=mg(d.rq,S.rq);S.plg=mg(d.plg,S.plg);S.pla=mg(d.pla,S.pla);S.lv=loc?[...new Map([...(d.lv||[]),...S.lv].map(r=>[r.id,r])).values()]:(d.lv||[]);S.ph=mg(d.ph,S.ph);S.ov=mg(d.ov,S.ov);
   if(!(loc&&S.hol.length))S.hol=mig(d.hol);if(!(loc&&S.bulk.length))S.bulk=mig(d.bulk);if(!loc&&d.wk)S.wk=d.wk;
   S.cfg=loc?Object.assign({},DC,c,S.cfg):Object.assign(S.cfg,c);
-  const cd={};(await getDocs(collection(db,'att_months'))).forEach(x=>Object.assign(cd,x.data().days||{}));S.days=loc?Object.assign({},cd,S.days):Object.assign(S.days,cd);
-  (await getDocs(collection(db,'att_raw'))).forEach(x=>(x.data().rows||[]).forEach(j=>{const r=JSON.parse(j);S.raw[r.join('|')]=r}));
-  const seen=new Set(S.log.map(l=>l.ts+l.u+l.dt+l.f));(await getDocs(collection(db,'att_log'))).forEach(x=>(x.data().rows||[]).forEach(l=>{const q=l.ts+l.u+l.dt+l.f;if(!seen.has(q)){seen.add(q);S.log.push(l)}}));
+  const cd={};(await mine('att_months')).forEach(x=>Object.assign(cd,x.data().days||{}));S.days=loc?Object.assign({},cd,S.days):Object.assign(S.days,cd);
+  (await mine('att_raw')).forEach(x=>(x.data().rows||[]).forEach(j=>{const r=JSON.parse(j);S.raw[r.join('|')]=r}));
+  const seen=new Set(S.log.map(l=>l.ts+l.u+l.dt+l.f));(await mine('att_log')).forEach(x=>(x.data().rows||[]).forEach(l=>{const q=l.ts+l.u+l.dt+l.f;if(!seen.has(q)){seen.add(q);S.log.push(l)}}));
   if(loc){Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));CL.push()}
   else{S._u=0;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}stat('クラウド読込済み')}}
  else if(window.LV!=='view'){Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));CL.push()}
@@ -533,7 +541,7 @@ body.psheet #ps{display:block}
 #ps *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 #ps .pg{break-after:page;color:#000;font-size:11pt}
 #ps .pg:last-child{break-after:auto}
-#ps h1{font-size:18pt;text-align:center;margin:0 0 3mm}
+#ps h1{font-size:18pt;text-align:center;margin:0 0 1mm}
 #ps table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:11pt}
 #ps th,#ps td{border:.5pt solid #000;padding:0 2px;height:6.8mm;line-height:1.2;text-align:center;position:static;background:#fff;color:#000;font-weight:400}
 #ps th{background:#ddebf7}
@@ -551,7 +559,7 @@ body.psheet #ps{display:block}
 (function(){
 function sheet(u){
   const s=sumOf(u),c=S.cfg.sch[2],std=tm(c[1])-tm(c[0])-S.cfg.brk;
-  let h=`<div class="pg"><h1>${+ym.slice(0,4)}年　${+ym.slice(5)}月　出勤簿</h1>
+  let h=`<div class="pg"><h1>${+ym.slice(0,4)}年　${+ym.slice(5)}月　出勤簿</h1><div style="text-align:right">${esc(myName())}</div>
 <table class="top"><tr><th>名前</th><td colspan="2">${esc(nm(u))}</td></tr><tr><th>勤務開始</th><th>勤務終了</th><th>所定時間</th></tr><tr><td>${c[0]}</td><td>${c[1]}</td><td>${hm(std)}</td></tr></table>
 <table><colgroup><col style="width:5%"><col style="width:4%"><col style="width:8%">${'<col style="width:8.6%">'.repeat(8)}<col></colgroup>
 <tr><th colspan="2">日付</th><th>区分</th><th>出勤時間</th><th>退勤時間</th><th>休憩時間</th><th>打刻実動</th><th>申請実動</th><th>時間外</th><th>遅刻</th><th>早退</th><th>備考</th></tr>`;
@@ -581,7 +589,7 @@ function out(list){
   if(!list.length){alert('この月のデータがありません');return}
   build(list);ready=true;
   const t=document.title;
-  document.title='出勤簿_'+ym+'_'+(list.length>1?'全員':nm(list[0]));
+  document.title='出勤簿_'+myName()+'_'+ym+'_'+(list.length>1?'全員':nm(list[0]));
   window.print();
   document.title=t;
 }
