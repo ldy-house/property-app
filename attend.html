@@ -523,10 +523,10 @@ async function pull(){stat('読込中…');try{
 onAuthStateChanged(auth,async u=>{window.ME=u?u.email:'';document.getElementById('user-email').textContent=u?u.email:'';
  if(!u){document.getElementById('login').style.display='flex';lockUI();stat('未ログイン');return}
  let lv='',d={};try{const r=await getDoc(doc(db,'user_roles',u.email));if(r.exists())d=r.data()}catch(e){}
- const perm=n=>{const v=d['att'+n];if(v!==undefined)return v==='edit'||v==='view'?v:'';return n===1&&d.attAccess===true?(d.attReadOnly===true?'view':'edit'):''},can=n=>!!perm(n);window.ALLOW=[1,2].filter(can);
+ const perm=n=>{const A=Array.isArray(d.att)?d.att.map(String):[];if(A.includes(String(n)))return 'edit';if(A.includes(n+'view'))return 'view';return n===1&&d.attAccess===true?(d.attReadOnly===true?'view':'edit'):''},can=n=>!!perm(n);window.ALLOW=[1,2].filter(can);
  if(!can(CO)&&can(3-CO)){try{localStorage.setItem('ldy_att_co',3-CO);location.reload();return}catch(e){}}
  lv=perm(CO);
- if(!lv){document.getElementById('le').textContent='勤怠管理の権限がありません。管理者に att1（会社1）または att2（会社2）の設定を依頼してください。';lockUI();await signOut(auth);return}
+ if(!lv){document.getElementById('le').textContent='勤怠管理の権限がありません。管理者に att（array）への会社番号の追加を依頼してください。';lockUI();await signOut(auth);return}
  window.LV=lv;document.getElementById('lv').textContent=lv==='edit'?'編集可':'閲覧のみ';
  document.getElementById('login').style.display='none';document.getElementById('le').textContent='';unlock();pull()});
 const doLogin=()=>signInWithEmailAndPassword(auth,document.getElementById('em').value,document.getElementById('pw').value).catch(e=>document.getElementById('le').textContent='失敗: '+e.code);
