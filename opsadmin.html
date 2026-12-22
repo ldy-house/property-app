@@ -1631,7 +1631,7 @@ async function uploadAtt(file){
 // 添付を持つ入力ブロックの配列（kind: contact / reform / repair / kasai / repL:lb・lu / logL:lbh・luh・lbc・lu）
 function attArr(kind){
   const a=kind.split(':'),k=a[0],sc=a[1];
-  return k==='contact'?contactLog:k==='reform'?reformBlocks:k==='repair'?repairBlocks:k==='kasai'?kasaiHist:k==='repL'?repairsL[sc]:k==='logL'?logsL[sc]:k==='case'?logCases[sc]:[];
+  return k==='contact'?contactLog:k==='reform'?reformBlocks:k==='repair'?repairBlocks:k==='kasai'?kasaiHist:k==='repL'?repairsL[sc]:k==='logL'?logsL[sc]:k==='case'?logCases[sc]:k==='eqrec'?(equipBlocks[+sc]&&equipBlocks[+sc].records)||[]:[];
 }
 function attListHtml(kind,i,files){
   return (files||[]).map((a,j)=>attIsPdf(a)
@@ -2289,9 +2289,58 @@ function repairHtml(b){
     rs.map(r=>'<div class="equip-item"><div class="equip-name">'+esc(r.date||'—')+'　'+esc(r.place||'')+(r.content?'：'+esc(r.content):'')+((r.cost!=null&&r.cost!=='')?' <span class="kn-days">'+yen(r.cost)+'</span>':'')+'</div><div class="equip-detail">'+(r.vendor?'業者 '+esc(r.vendor):'')+(r.payer?'　負担 '+esc(r.payer):'')+(r.note?'　'+esc(r.note):'')+'</div>'+attViewHtml(r.files)+'</div>').join('')+
     '</div></div>';
 }
-window.addEquip=function(){equipBlocks.push({name:'',cycle:'',lastDate:'',nextDate:'',vendor:'',note:''});renderEquipBlocks();};
+window.addEquip=function(){equipBlocks.push({name:'',cycle:'',lastDate:'',nextDate:'',vendor:'',note:'',records:[]});renderEquipBlocks();};
 window.removeEquip=function(i){equipBlocks.splice(i,1);renderEquipBlocks();};
 window.updateEquip=function(i,f,v){if(equipBlocks[i])equipBlocks[i][f]=v;};
+// ===== 設備点検：実施日ごとの点検記録（結果・コメント・測定データ・添付） =====
+const eqOpen=new Set();
+const EQ_RES={'良好':['#2E7D32','#E7F4EA'],'要注意':['#E65100','#FFF1E0'],'要修理':['#C62828','#FDECEA']};
+const eqBadge=r=>EQ_RES[r]?'<span class="lg-badge" style="color:'+EQ_RES[r][0]+';background:'+EQ_RES[r][1]+';">'+r+'</span>':'';
+const eqLast=e=>(e.records||[]).reduce((m,r)=>(r.date||'')>m?(r.date||''):m,'')||e.lastDate||'';
+function eqSync(i){const e=equipBlocks[i],d=(e.records||[]).reduce((m,r)=>(r.date||'')>m?(r.date||''):m,'');if(d){e.lastDate=d;const el=document.getElementById('eq-last-'+i);if(el)el.value=d;}}
+window.eqTog=function(d,k){if(d.open)eqOpen.add(k);else eqOpen.delete(k);};
+window.addEqRec=function(i){const e=equipBlocks[i];if(!e.records)e.records=[];const r={eid:lgRid(),date:new Date().toISOString().slice(0,10),result:'',comment:'',data:[],files:[]};e.records.unshift(r);eqOpen.add(r.eid);eqSync(i);renderEquipBlocks();};
+window.delEqRec=function(i,j){if(!confirm('この点検記録を削除しますか？（保存するまで確定しません）'))return;equipBlocks[i].records.splice(j,1);renderEquipBlocks();};
+window.eqU=function(i,j,f,v,el){
+  const r=equipBlocks[i].records[j];if(!r)return;r[f]=v;if(f==='date')eqSync(i);
+  const d=el&&el.closest('details');if(!d)return;const q=s=>d.querySelector('summary '+s);
+  q('.lg-d').textContent=r.date||'—';q('.lg-pv').textContent=lgPv(r.comment);
+};
+window.eqSet=function(i,j,f,v){equipBlocks[i].records[j][f]=v;renderEquipBlocks();};
+window.eqAddData=function(i,j){const r=equipBlocks[i].records[j];(r.data=r.data||[]).push({k:'',v:'',u:''});renderEquipBlocks();};
+window.eqDelData=function(i,j,n){equipBlocks[i].records[j].data.splice(n,1);renderEquipBlocks();};
+window.eqDU=function(i,j,n,f,v){equipBlocks[i].records[j].data[n][f]=v;};
+function eqRecsEdit(i){
+  const e=equipBlocks[i],recs=e.records||[];
+  return '<div style="margin-top:8px;"><div style="font-size:10px;font-weight:700;color:var(--navy);margin-bottom:4px;">点検記録（実施日ごと・'+recs.length+'件）</div>'+
+    '<button type="button" class="btn btn-sm btn-navy" onclick="addEqRec('+i+')">＋ 点検日を追加</button>'+
+    recs.map((r,j)=>{
+      const a=i+','+j;
+      return '<details class="lg-ent"'+(eqOpen.has(r.eid)?' open':'')+' ontoggle="eqTog(this,\''+r.eid+'\')"><summary>'+eqBadge(r.result)+'<b class="lg-d">'+esc(r.date||'—')+'</b><span class="lg-pv">'+esc(lgPv(r.comment))+'</span></summary>'+
+      '<div class="area-block lg-body"><div class="fg"><div class="fr"><label>実施日</label><input type="date" value="'+esc(r.date||'')+'" oninput="eqU('+a+',\'date\',this.value,this)"/></div>'+
+      '<div class="fr"><label>結果</label><select onchange="eqSet('+a+',\'result\',this.value)">'+['','良好','要注意','要修理'].map(o=>'<option value="'+o+'"'+((r.result||'')===o?' selected':'')+'>'+(o||'（未選択）')+'</option>').join('')+'</select></div></div>'+
+      '<div class="fr"><label>コメント（所見・指摘事項など）</label><textarea style="height:70px;" oninput="eqU('+a+',\'comment\',this.value,this)">'+esc(r.comment||'')+'</textarea></div>'+
+      '<div class="fr"><label>測定データ（項目・値・単位）</label>'+(r.data||[]).map((d,n)=>'<div style="display:flex;gap:4px;margin-bottom:3px;"><input style="flex:2;" placeholder="項目（例：絶縁抵抗）" value="'+esc(d.k||'')+'" oninput="eqDU('+a+','+n+',\'k\',this.value)"/><input style="flex:1;" placeholder="値" value="'+esc(d.v||'')+'" oninput="eqDU('+a+','+n+',\'v\',this.value)"/><input style="flex:1;" placeholder="単位" value="'+esc(d.u||'')+'" oninput="eqDU('+a+','+n+',\'u\',this.value)"/><button type="button" class="btn btn-sm btn-red" onclick="eqDelData('+a+','+n+')">✕</button></div>').join('')+'<button type="button" class="btn btn-sm" onclick="eqAddData('+a+')">＋ データ行を追加</button></div>'+
+      attBox('eqrec:'+i,j,r.files)+
+      '<div style="text-align:right;margin-top:6px;"><button type="button" class="btn btn-sm btn-red" onclick="delEqRec('+a+')">この点検記録を削除</button></div></div></details>';
+    }).join('')+'</div>';
+}
+function eqRecView(r){
+  const k=encodeURIComponent('eq:'+(r.eid||r.date||'')),ds=(r.data||[]).filter(d=>d.k||d.v);
+  const more=String(r.comment||'').split('\n').filter(x=>x.trim()).length>1||ds.length||(r.files&&r.files.length);
+  const head=eqBadge(r.result)+'<b>'+esc(r.date||'—')+'</b>'+(ds.length?'<span class="lg-m">データ'+ds.length+'件</span>':'');
+  if(!more)return '<div class="lg-e"><div class="lg-row">'+head+'<span class="lg-pv">'+esc(lgPv(r.comment))+'</span></div></div>';
+  return '<details class="lg-e"'+(openDet.has(k)?' open':'')+' ontoggle="lgTog(this,\''+k+'\')"><summary>'+head+'<span class="lg-pv">'+esc(lgPv(r.comment))+'</span></summary>'+
+    (r.comment?'<div class="lg-full">'+esc(r.comment)+'</div>':'')+
+    (ds.length?'<table class="lg-table" style="margin-top:4px;"><tr><th>項目</th><th class="n">値</th><th>単位</th></tr>'+ds.map(d=>'<tr><td>'+esc(d.k||'')+'</td><td class="n">'+esc(d.v||'')+'</td><td>'+esc(d.u||'')+'</td></tr>').join('')+'</table>':'')+
+    attViewHtml(r.files)+'</details>';
+}
+function eqRecsView(e){
+  const recs=(e.records||[]).slice().sort((a,b)=>(b.date||'').localeCompare(a.date||''));
+  if(!recs.length)return'';
+  const k=encodeURIComponent('eqs:'+(e.name||'')),l=recs[0];
+  return '<details class="lg-c"'+(openDet.has(k)?' open':'')+' ontoggle="lgTog(this,\''+k+'\')"><summary><b>点検記録</b><span class="lg-cnt">'+recs.length+'件・最新 '+esc(l.date||'—')+'</span>'+eqBadge(l.result)+'<span class="lg-pv"></span></summary>'+recs.map(eqRecView).join('')+'</details>';
+}
 function renderEquipBlocks(){
   const el=document.getElementById('equip-blocks');if(!el)return;
   el.innerHTML=equipBlocks.map((e,i)=>
@@ -2305,11 +2354,12 @@ function renderEquipBlocks(){
         '<div class="fr"><label>点検周期</label><input value="'+esc(e.cycle||'')+'" oninput="updateEquip('+i+',\'cycle\',this.value)"/></div>'+
       '</div>'+
       '<div class="fg">'+
-        '<div class="fr"><label>前回点検日</label><input type="date" value="'+esc(e.lastDate||'')+'" oninput="updateEquip('+i+',\'lastDate\',this.value)"/></div>'+
+        '<div class="fr"><label>前回点検日'+((e.records||[]).some(r=>r.date)?'（点検記録の最新日が自動で入ります）':'')+'</label><input id="eq-last-'+i+'" type="date" value="'+esc(e.lastDate||'')+'" oninput="updateEquip('+i+',\'lastDate\',this.value)"/></div>'+
         '<div class="fr"><label>次回点検予定日</label><input type="date" value="'+esc(e.nextDate||'')+'" oninput="updateEquip('+i+',\'nextDate\',this.value)"/></div>'+
       '</div>'+
       '<div class="fr"><label>点検業者</label><input value="'+esc(e.vendor||'')+'" oninput="updateEquip('+i+',\'vendor\',this.value)"/></div>'+
       '<div class="fr"><label>備考</label><input value="'+esc(e.note||'')+'" oninput="updateEquip('+i+',\'note\',this.value)"/></div>'+
+      eqRecsEdit(i)+
     '</div>'
   ).join('');
 }
@@ -2350,7 +2400,7 @@ window.saveBld=async function(){if(editBldId&&verOf(blds.find(x=>x.id===editBldI
     scope:g('b-scope'),autoRenew:document.getElementById('b-auto-renew').value,notice:g('b-notice'),
     remit:'毎月15日',
     invoiceFreq:g('b-invoice-freq'),invoiceDue:g('b-invoice-due'),
-    equip:equipBlocks.filter(e=>e.name),
+    equip:equipBlocks.filter(e=>e.name).map(e=>Object.assign({},e,{records:(e.records||[]).filter(r=>r.date||r.comment||(r.files&&r.files.length)||(r.data||[]).some(d=>d.k||d.v)).map(r=>Object.assign({},r,{data:(r.data||[]).filter(d=>d.k||d.v)}))})),
     repairs:repairBlocks.filter(r=>r.date||r.content||r.place||(r.files&&r.files.length)).map(r=>({...r,cost:(r.cost===''||r.cost==null)?null:Number(r.cost)})),
     consignStatus:document.getElementById('b-consign-status').value,endedDate:g('b-ended-date'),endedNote:g('b-ended-note'),kumiaiName:g('b-kumiai-name'),kumiaiTel:g('b-kumiai-tel'),utilities:getUtil('b'),renewals:cleanRenewals('b'),company:document.getElementById('b-company').value,mgmtType:document.getElementById('b-mgmt').value,linkedLodgingId:document.getElementById('b-linked-lodging').value||null,
     photos:currentBldPhotos,
@@ -2753,8 +2803,8 @@ window.render=function(){
             const ndCls=nd!==null&&nd<0?'over':(nd!==null&&nd<=30?'warn':'');
             return '<div class="equip-item">'+
               '<div class="equip-name">'+esc(e.name||'—')+(nd!==null?' <span class="kn-days '+ndCls+'">'+(nd<0?Math.abs(nd)+'日超過':'あと'+nd+'日')+'</span>':'')+'</div>'+
-              '<div class="equip-detail">周期 '+esc(e.cycle||'—')+'　前回 '+esc(e.lastDate||'—')+'　次回 '+esc(e.nextDate||'—')+
-              (e.vendor?'　業者 '+esc(e.vendor):'')+(e.note?'　'+esc(e.note):'')+'</div>'+
+              '<div class="equip-detail">周期 '+esc(e.cycle||'—')+'　前回 '+esc(eqLast(e)||'—')+'　次回 '+esc(e.nextDate||'—')+
+              (e.vendor?'　業者 '+esc(e.vendor):'')+(e.note?'　'+esc(e.note):'')+'</div>'+eqRecsView(e)+
             '</div>';
           }).join('')+
           '</div>'+
