@@ -555,6 +555,12 @@ body{font-family:'Hiragino Kaku Gothic Pro','Yu Gothic','Meiryo',sans-serif;back
         </div>
       </div>
 
+      <div class="fs" id="b-sec-ownerlog">
+        <div class="fs-title">オーナーとのやり取り</div>
+        <button type="button" class="btn btn-sm btn-navy" style="margin-bottom:8px;" onclick="addLogL('bo')">＋ やり取りを記録</button>
+        <div id="bo-log-blocks"></div>
+      </div>
+
       <div class="fs" id="b-sec-contract">
         <div class="fs-title">管理委託契約</div>
         <div class="fg">
@@ -1628,7 +1634,7 @@ async function uploadAtt(file){
   const p=await uploadOne(file);
   return{url:p.url,name:file.name||'',type:'img'};
 }
-// 添付を持つ入力ブロックの配列（kind: contact / reform / repair / kasai / repL:lb・lu / logL:lbh・luh・lbc・lu）
+// 添付を持つ入力ブロックの配列（kind: contact / reform / repair / kasai / repL:lb・lu / logL:lbh・luh・lbc・bo・lu）
 function attArr(kind){
   const a=kind.split(':'),k=a[0],sc=a[1];
   return k==='contact'?contactLog:k==='reform'?reformBlocks:k==='repair'?repairBlocks:k==='kasai'?kasaiHist:k==='repL'?repairsL[sc]:k==='logL'?logsL[sc]:k==='case'?logCases[sc]:k==='eqrec'?(equipBlocks[+sc]&&equipBlocks[+sc].records)||[]:[];
@@ -1977,8 +1983,9 @@ function renderRentHistory(){
 
 // ===== やり取り：出来事にまとめる／重要度マーク／1行表示＋折りたたみ =====
 // 保存形式：やり取りは従来どおりの配列（各行に eid・cid・imp を追加）。出来事は別配列（contactCases／hcCases／cleanCases）。
-const logCases={contact:[],lbc:[],lbh:[],luh:[]},lgOpen=new Set();
+const logCases={contact:[],lbc:[],lbh:[],luh:[],bo:[]},lgOpen=new Set();
 const LG_IMP={h:['★重要','#C62828','#FDECEA'],l:['▽低','#777','#EEE']};
+const lgKey=e=>(e.date||'')+(e.time||'');
 const lgRid=()=>Math.random().toString(36).slice(2,9);
 const lgArr=k=>k==='contact'?contactLog:logsL[k];
 const lgKind=k=>k==='contact'?'contact':'logL:'+k;
@@ -2021,13 +2028,13 @@ function lgSub(t,a,c){
 // ---- 編集側
 function lgEntEdit(k,i){
   const c=lgArr(k)[i];if(!c.eid)c.eid=lgRid();
-  const imp=LG_IMP[c.imp],a='\''+k+'\','+i,hc=(k==='lbh'||k==='luh');
+  const imp=LG_IMP[c.imp],a='\''+k+'\','+i,hc=(k==='lbh'||k==='luh'||k==='bo');
   const I=f=>'oninput="lgU('+a+',\''+f+'\',this.value,this)"';
   return '<details class="lg-ent'+(c.imp==='h'?' lg-h':c.imp==='l'?' lg-l':'')+'"'+(lgOpen.has(c.eid)?' open':'')+' ontoggle="lgTog2(this,\''+c.eid+'\')">'+
   '<summary><button type="button" class="lg-imp"'+(imp?' style="color:'+imp[1]+';background:'+imp[2]+';"':'')+' title="押すたびに 通常→重要→低 と切り替わります" onclick="event.preventDefault();event.stopPropagation();lgImp('+a+')">'+(imp?imp[0]:'☆')+'</button><b class="lg-d">'+esc((c.date||'—')+(c.time?' '+c.time:''))+'</b><span class="lg-m">'+(c.method?'['+esc(c.method)+']':'')+'</span><span class="lg-pv">'+esc(lgPv(c.content))+'</span></summary>'+
   '<div class="area-block lg-body"><div class="fg">'+
-    '<div class="fr"><label>日付</label><input type="date" value="'+esc(c.date||'')+'" '+I('date')+'/></div>'+
-    (k==='contact'?'<div class="fr"><label>時間（任意）</label><input type="time" value="'+esc(c.time||'')+'" '+I('time')+'/></div>':'')+
+    '<div class="fr"><label>日付</label><input type="date" value="'+esc(c.date||'')+'" '+I('date')+' onchange="renderLog(\''+k+'\')"/></div>'+
+    (k==='contact'?'<div class="fr"><label>時間（任意）</label><input type="time" value="'+esc(c.time||'')+'" '+I('time')+' onchange="renderLog(\''+k+'\')"/></div>':'')+
     '<div class="fr"><label>方法</label><input value="'+esc(c.method||'')+'" '+I('method')+'/></div></div>'+
   (hc?'<div class="fr"><label>相手（担当課・担当者）</label><input value="'+esc(c.who||'')+'" '+I('who')+'/></div>':'')+
   '<div class="fr"><label>内容</label><textarea style="height:70px;" '+I('content')+'>'+esc(c.content||'')+'</textarea></div>'+
@@ -2037,14 +2044,14 @@ function lgEntEdit(k,i){
   '<div style="text-align:right;margin-top:6px;"><button type="button" class="btn btn-sm btn-red" onclick="lgDel('+a+')">このやり取りを削除</button></div></div></details>';
 }
 function lgPullSel(k,cid){
-  const ents=lgArr(k),cs=logCases[k],loose=ents.map((e,i)=>i).filter(i=>!(ents[i].cid&&cs.some(x=>x.id===ents[i].cid)));
+  const ents=lgArr(k),cs=logCases[k],loose=ents.map((e,i)=>i).filter(i=>!(ents[i].cid&&cs.some(x=>x.id===ents[i].cid))).sort((x,y)=>lgKey(ents[y]).localeCompare(lgKey(ents[x])));
   if(!loose.length)return'';
   return '<div class="fr" style="margin-top:6px;"><label>まとめていないやり取りをこの出来事に入れる</label><select onchange="lgPull(\''+k+'\','+'this.value,\''+cid+'\')"><option value="">選んでください（'+loose.length+'件）</option>'+
     loose.map(i=>{const e=ents[i],s=lgPv(e.content);return '<option value="'+i+'">'+esc((e.imp==='h'?'★':e.imp==='l'?'▽':'')+(e.date||'—')+(e.time?' '+e.time:'')+(e.method?' ['+e.method+']':'')+(s?' '+s.slice(0,24)+(s.length>24?'…':''):''))+'</option>';}).join('')+'</select></div>';
 }
 window.lgPull=function(k,i,cid){const c=lgArr(k)[+i];if(i===''||!c)return;c.cid=cid;lgOpen.add(cid);renderLog(k);};
 function lgCaseEdit(k,ci){
-  const c=logCases[k][ci],imp=LG_IMP[c.imp],a='\''+k+'\','+ci,ids=lgArr(k).map((e,i)=>i).filter(i=>lgArr(k)[i].cid===c.id),done=c.status==='完了';
+  const c=logCases[k][ci],imp=LG_IMP[c.imp],a='\''+k+'\','+ci,ids=lgArr(k).map((e,i)=>i).filter(i=>lgArr(k)[i].cid===c.id).sort((x,y)=>lgKey(lgArr(k)[x]).localeCompare(lgKey(lgArr(k)[y]))),done=c.status==='完了';
   return '<details class="lg-case'+(done?' lg-done':'')+(c.imp==='h'?' lg-h':c.imp==='l'?' lg-l':'')+'"'+(lgOpen.has(c.id)?' open':'')+' ontoggle="lgTog2(this,\''+c.id+'\')">'+
   '<summary><button type="button" class="lg-imp"'+(imp?' style="color:'+imp[1]+';background:'+imp[2]+';"':'')+' title="押すたびに 通常→重要→低 と切り替わります" onclick="event.preventDefault();event.stopPropagation();lgCImp('+a+')">'+(imp?imp[0]:'☆')+'</button><span class="lg-st '+(done?'d':'o')+'">'+(done?'完了':'対応中')+'</span><b class="lg-ct">'+esc(c.title||'（無題の出来事）')+'</b><span class="lg-cnt">'+ids.length+'件</span><span class="lg-pv">'+esc(lgPv(c.summary))+'</span></summary>'+
   '<div class="area-block lg-body"><div class="fg"><div class="fr"><label>出来事のタイトル</label><input value="'+esc(c.title||'')+'" oninput="lgCU('+a+',\'title\',this.value,this)"/></div>'+
@@ -2058,7 +2065,7 @@ function lgCaseEdit(k,ci){
 function renderLog(k){
   const el=document.getElementById(k==='contact'?'contact-log-blocks':k+'-log-blocks');if(!el)return;
   const ents=lgArr(k),cs=logCases[k];
-  const loose=ents.map((e,i)=>i).filter(i=>!(ents[i].cid&&cs.some(x=>x.id===ents[i].cid)));
+  const loose=ents.map((e,i)=>i).filter(i=>!(ents[i].cid&&cs.some(x=>x.id===ents[i].cid))).sort((x,y)=>lgKey(ents[y]).localeCompare(lgKey(ents[x])));
   el.innerHTML='<div style="margin-bottom:8px;"><button type="button" class="btn btn-sm" onclick="lgAddCase(\''+k+'\')">＋ 出来事（まとまり）を作る</button></div>'+
     cs.map((c,ci)=>lgCaseEdit(k,ci)).join('')+
     (loose.length?(cs.length?'<div class="lg-loose-t">出来事にまとめていないやり取り</div>':'')+loose.map(i=>lgEntEdit(k,i)).join(''):'');
@@ -2102,7 +2109,7 @@ window.toggleTenantType=function(){
 
 
 window.openBldModal=function(id=null){
-  editBldId=id;equipBlocks=[];feePayments={};feePayYear=new Date().getFullYear();currentBldPhotos=[];
+  editBldId=id;equipBlocks=[];logsL.bo=[];logCases.bo=[];feePayments={};feePayYear=new Date().getFullYear();currentBldPhotos=[];
   utilState.b=newUtil();renderUtil('b');renewals.b=[];renderRenewals('b');
   document.getElementById('bld-modal-title').textContent=id?'ビルを編集':'ビルを追加';
   const setV=(e,v)=>{const el=document.getElementById(e);if(el)el.value=(v===0?'0':(v||''));};
@@ -2110,7 +2117,7 @@ window.openBldModal=function(id=null){
    'b-start','b-end','b-fee','b-scope','b-notice','b-remit','b-invoice-freq','b-invoice-due','b-staff'].forEach(x=>setV(x,''));
   setV('b-fee-tax','');setV('b-auto-renew','');setV('b-owner-type','個人');setV('b-cashflow','');setV('b-mgmt','consign');toggleMgmt('b');fillCo('b-company','');
   document.getElementById('b-days-display').innerHTML='';
-  toggleOwnerType();toggleCashflow();renderEquipBlocks();renderBldImgList();
+  toggleOwnerType();toggleCashflow();renderEquipBlocks();renderLogsL('bo');renderBldImgList();
   renderFeeRO();
   renderLinkedPropertyOptions('');renderLinkedLodgingOptions('');
   if(id){
@@ -2123,13 +2130,13 @@ window.openBldModal=function(id=null){
     setV('b-scope',b.scope);setV('b-auto-renew',b.autoRenew);setV('b-notice',b.notice);
     setV('b-cashflow',b.cashflow);setV('b-remit',b.remit);setV('b-invoice-freq',b.invoiceFreq);setV('b-invoice-due',b.invoiceDue);
     setV('b-mgmt',b.mgmtType||'consign');toggleMgmt('b');fillCo('b-company',coOf(b));
-    equipBlocks=b.equip?JSON.parse(JSON.stringify(b.equip)):[];
+    equipBlocks=b.equip?JSON.parse(JSON.stringify(b.equip)):[];logsL.bo=JSON.parse(JSON.stringify(b.ownerLog||[]));logCases.bo=lgCloneCases(b.ownerCases);
     feePayments=b.feePayments?JSON.parse(JSON.stringify(b.feePayments)):{};
     currentBldPhotos=b.photos?JSON.parse(JSON.stringify(b.photos)):[];
     utilState.b=cloneUtil(b.utilities);renderUtil('b');renewals.b=JSON.parse(JSON.stringify(b.renewals||[]));renderRenewals('b');
     renderBldImgList();
     renderLinkedPropertyOptions(b.linkedPropertyId||'');renderLinkedLodgingOptions(b.linkedLodgingId||'');
-    updateBldDays();toggleOwnerType();toggleCashflow();renderEquipBlocks();
+    updateBldDays();toggleOwnerType();toggleCashflow();renderEquipBlocks();renderLogsL('bo');
     renderFeeRO();
   }
   document.getElementById('bld-modal').classList.add('open');
@@ -2314,10 +2321,10 @@ function eqRecsEdit(i){
   const e=equipBlocks[i],recs=e.records||[];
   return '<div style="margin-top:8px;"><div style="font-size:10px;font-weight:700;color:var(--navy);margin-bottom:4px;">点検記録（実施日ごと・'+recs.length+'件）</div>'+
     '<button type="button" class="btn btn-sm btn-navy" onclick="addEqRec('+i+')">＋ 点検日を追加</button>'+
-    recs.map((r,j)=>{
+    recs.map((r,j)=>[r,j]).sort((x,y)=>(y[0].date||'').localeCompare(x[0].date||'')).map(([r,j])=>{
       const a=i+','+j;
       return '<details class="lg-ent"'+(eqOpen.has(r.eid)?' open':'')+' ontoggle="eqTog(this,\''+r.eid+'\')"><summary>'+eqBadge(r.result)+'<b class="lg-d">'+esc(r.date||'—')+'</b><span class="lg-pv">'+esc(lgPv(r.comment))+'</span></summary>'+
-      '<div class="area-block lg-body"><div class="fg"><div class="fr"><label>実施日</label><input type="date" value="'+esc(r.date||'')+'" oninput="eqU('+a+',\'date\',this.value,this)"/></div>'+
+      '<div class="area-block lg-body"><div class="fg"><div class="fr"><label>実施日</label><input type="date" value="'+esc(r.date||'')+'" oninput="eqU('+a+',\'date\',this.value,this)" onchange="renderEquipBlocks()"/></div>'+
       '<div class="fr"><label>結果</label><select onchange="eqSet('+a+',\'result\',this.value)">'+['','良好','要注意','要修理'].map(o=>'<option value="'+o+'"'+((r.result||'')===o?' selected':'')+'>'+(o||'（未選択）')+'</option>').join('')+'</select></div></div>'+
       '<div class="fr"><label>コメント（所見・指摘事項など）</label><textarea style="height:70px;" oninput="eqU('+a+',\'comment\',this.value,this)">'+esc(r.comment||'')+'</textarea></div>'+
       '<div class="fr"><label>測定データ（項目・値・単位）</label>'+(r.data||[]).map((d,n)=>'<div style="display:flex;gap:4px;margin-bottom:3px;"><input style="flex:2;" placeholder="項目（例：絶縁抵抗）" value="'+esc(d.k||'')+'" oninput="eqDU('+a+','+n+',\'k\',this.value)"/><input style="flex:1;" placeholder="値" value="'+esc(d.v||'')+'" oninput="eqDU('+a+','+n+',\'v\',this.value)"/><input style="flex:1;" placeholder="単位" value="'+esc(d.u||'')+'" oninput="eqDU('+a+','+n+',\'u\',this.value)"/><button type="button" class="btn btn-sm btn-red" onclick="eqDelData('+a+','+n+')">✕</button></div>').join('')+'<button type="button" class="btn btn-sm" onclick="eqAddData('+a+')">＋ データ行を追加</button></div>'+
@@ -2401,6 +2408,7 @@ window.saveBld=async function(){if(editBldId&&verOf(blds.find(x=>x.id===editBldI
     remit:'毎月15日',
     invoiceFreq:g('b-invoice-freq'),invoiceDue:g('b-invoice-due'),
     equip:equipBlocks.filter(e=>e.name).map(e=>Object.assign({},e,{records:(e.records||[]).filter(r=>r.date||r.comment||(r.files&&r.files.length)||(r.data||[]).some(d=>d.k||d.v)).map(r=>Object.assign({},r,{data:(r.data||[]).filter(d=>d.k||d.v)}))})),
+    ownerLog:logsL.bo.filter(c=>c.date||c.method||c.who||c.content||(c.files&&c.files.length)),ownerCases:lgCleanCases('bo'),
     repairs:repairBlocks.filter(r=>r.date||r.content||r.place||(r.files&&r.files.length)).map(r=>({...r,cost:(r.cost===''||r.cost==null)?null:Number(r.cost)})),
     consignStatus:document.getElementById('b-consign-status').value,endedDate:g('b-ended-date'),endedNote:g('b-ended-note'),kumiaiName:g('b-kumiai-name'),kumiaiTel:g('b-kumiai-tel'),utilities:getUtil('b'),renewals:cleanRenewals('b'),company:document.getElementById('b-company').value,mgmtType:document.getElementById('b-mgmt').value,linkedLodgingId:document.getElementById('b-linked-lodging').value||null,
     photos:currentBldPhotos,
@@ -2809,7 +2817,7 @@ window.render=function(){
           }).join('')+
           '</div>'+
         '</div>':'')+
-        bldUtilHtml(b)+repairHtml(b)+'<div style="display:flex;gap:6px;">'+
+        hcHtml(b.ownerLog,'オーナーとのやり取り',b.ownerCases)+bldUtilHtml(b)+repairHtml(b)+'<div style="display:flex;gap:6px;">'+
           '<button class="btn btn-navy btn-sm" onclick="openBldModal(\''+b.id+'\')">ビル情報を編集</button>'+
           '<button class="btn btn-red btn-sm" onclick="deleteBld(\''+b.id+'\')">ビルを削除</button>'+
         '</div>'+
@@ -2923,7 +2931,7 @@ document.getElementById('lu-status').innerHTML=optsHtml(OPS);
 const setVal=(e,v)=>{const el=document.getElementById(e);if(el)el.value=(v===0?'0':(v||''));};
 let openL=new Set(),editLBId=null,editLUId=null,luParent=null,editLBVer=null,editLUVer=null;
 let lPhotos=[],lFeePay={},lFeeYear=new Date().getFullYear();
-const repairsL={lb:[],lu:[]},logsL={lu:[],lbh:[],luh:[],lbc:[]};
+const repairsL={lb:[],lu:[]},logsL={lu:[],lbh:[],luh:[],lbc:[],bo:[]};
 const LBF=[['lb-name','name'],['lb-addr','addr'],['lb-staff','staff'],['lb-struct','struct'],['lb-built','built'],['lb-mgmt','mgmtType'],['lb-owner-type','ownerType'],['lb-owner','owner'],['lb-owner-kana','ownerKana'],['lb-owner-addr','ownerAddr'],['lb-owner-tel','ownerTel'],['lb-owner-mail','ownerMail'],['lb-owner-contact','ownerContact'],['lb-owner-contact-kana','ownerContactKana'],['lb-owner-contact-tel','ownerContactTel'],['lb-owner-bank','ownerBank'],['lb-start','start'],['lb-end','end'],['lb-scope','scope'],['lb-auto-renew','autoRenew'],['lb-notice','notice'],['lb-consign-status','consignStatus'],['lb-ended-date','endedDate'],['lb-ended-note','endedNote'],['lb-fee','fee'],['lb-fee-tax','feeTax'],['lb-settle','settle'],['lb-lic-scope','licScope'],['lb-lic-type','licType'],['lb-lic-no','licNo'],['lb-lic-office','licOffice'],['lb-lic-date','licDate'],['lb-lic-exp','licExp'],['lb-lic-note','licNote'],['lb-clean-name','cleanName'],['lb-clean-tel','cleanTel'],['lb-clean-fee','cleanFee'],['lb-memo','memo']];
 const LUF=[['lu-name','name'],['lu-status','opStatus'],['lu-size','size'],['lu-cap','capacity'],['lu-use','use'],['lu-lic-type','licType'],['lu-lic-no','licNo'],['lu-lic-office','licOffice'],['lu-lic-date','licDate'],['lu-lic-exp','licExp'],['lu-lic-note','licNote'],['lu-memo','memo']];
 
