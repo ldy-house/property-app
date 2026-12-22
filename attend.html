@@ -157,10 +157,10 @@ a.nl{color:inherit;text-decoration:none;border-bottom:1px dotted #99a}a.nl:hover
 <dialog id="dlg"><div id="dt"></div></dialog>
 <dialog id="pv" style="width:min(900px,96vw)"><img id="pvi" style="max-width:100%;border-radius:8px"><p style="text-align:right;margin:8px 0 0"><button class="btn g" onclick="document.getElementById('pv').close()">閉じる</button></p></dialog>
 <script>
-const CO=(()=>{try{return localStorage.getItem('ldy_att_co')==='2'?2:1}catch(e){return 1}})(),P=CO===2?'c2_':'',K='ldy_att_v1'+(CO===2?'_c2':''),$=s=>document.querySelector(s);
+const CO=(()=>{try{return localStorage.getItem('ldy_att_co')==='2'?2:1}catch(e){return 1}})(),CN=n=>CO===2?n.replace('att_','att2_'):n,K='ldy_att_v1'+(CO===2?'_c2':''),$=s=>document.querySelector(s);
 const coName=n=>{try{return localStorage.getItem('ldy_att_name'+n)||'会社'+n}catch(e){return '会社'+n}};
 const myName=()=>S.cfg.coName||'会社'+CO;
-function coBar(){try{if(S.cfg.coName)localStorage.setItem('ldy_att_name'+CO,S.cfg.coName)}catch(e){}[1,2].forEach(n=>{const b=$('#co'+n);b.textContent=coName(n);b.className='btn sm '+(n===CO?'on':'g')});if(document.activeElement!==$('#c_name'))$('#c_name').value=myName()}
+function coBar(){try{if(S.cfg.coName)localStorage.setItem('ldy_att_name'+CO,S.cfg.coName)}catch(e){}[1,2].forEach(n=>{const b=$('#co'+n);b.textContent=coName(n);b.className='btn sm '+(n===CO?'on':'g');b.style.display=!window.ALLOW||window.ALLOW.includes(n)?'':'none'});if(document.activeElement!==$('#c_name'))$('#c_name').value=myName()}
 function setCo(n){if(n===CO)return;if(window.CL.busy&&CL.busy()){alert('保存中です。「クラウド保存済み」になってから切り替えてください');return}try{localStorage.setItem('ldy_att_co',n)}catch(e){alert('切り替えできません');return}location.reload()}
 const DSCH=[0,1,2,3,4,5,6].map(w=>w===1?['08:45','18:00']:['09:00','18:00']);
 const DC={brk:60,hrs:160,rate:1.25,hrate:1.35,cap:60,gs:'09:30',sch:DSCH,mt:{1:'08:45'},lt:{1:'09:00'},hs:'13:00',he:'12:00'};
@@ -487,28 +487,28 @@ const firebaseConfig={apiKey:"AIzaSyDkmtJQhOITvYuB0615DIHc1fd8ju_D3F8",authDomai
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const stEl=document.getElementById('st2'),clean=o=>JSON.parse(JSON.stringify(o));
 const stat=(t,bad)=>{stEl.textContent=t;stEl.title=t;stEl.style.color=bad?'#ff9a9a':'#7be0b0'};
-CL.photoPut=(id,o)=>setDoc(doc(db,'att_photos',id),o);
-CL.photoGet=async id=>{const r=await getDoc(doc(db,'att_photos',id));if(!r.exists())throw new Error('写真が見つかりません');return r.data().data};
-CL.photoDel=id=>deleteDoc(doc(db,'att_photos',id));
+CL.photoPut=(id,o)=>setDoc(doc(db,CN('att_photos'),id),o);
+CL.photoGet=async id=>{const r=await getDoc(doc(db,CN('att_photos'),id));if(!r.exists())throw new Error('写真が見つかりません');return r.data().data};
+CL.photoDel=id=>deleteDoc(doc(db,CN('att_photos'),id));
 let busy=false,gen=0,tm0=null;CL.busy=()=>busy;
 CL.push=()=>{gen++;busy=true;clearTimeout(tm0);stat('保存中…');tm0=setTimeout(doPush,800)};
 async function doPush(){const g=gen;try{
- await setDoc(doc(db,'att_meta',P?'c2':'main'),clean({emps:S.emps,hol:S.hol,bulk:S.bulk,wk:S.wk,gr:S.gr,dc:S.dc,dcm:S.dcm,bk:S.bk,src:S.src,sl:S.sl,pe:S.pe,cm:S.cm,ap:S.ap,ck:S.ck,rq:S.rq,lv:S.lv,plg:S.plg,pla:S.pla,ph:S.ph,ov:S.ov,cfg:Object.assign({},S.cfg,{sch:S.cfg.sch.map(a=>a.join('|'))}),updated:Date.now()}));
+ await setDoc(doc(db,CN('att_meta'),'main'),clean({emps:S.emps,hol:S.hol,bulk:S.bulk,wk:S.wk,gr:S.gr,dc:S.dc,dcm:S.dcm,bk:S.bk,src:S.src,sl:S.sl,pe:S.pe,cm:S.cm,ap:S.ap,ck:S.ck,rq:S.rq,lv:S.lv,plg:S.plg,pla:S.pla,ph:S.ph,ov:S.ov,cfg:Object.assign({},S.cfg,{sch:S.cfg.sch.map(a=>a.join('|'))}),updated:Date.now()}));
  for(const m of [...dirty]){const days={};for(const k in S.days)if(k.split('|')[1].startsWith(m))days[k]=S.days[k];
-  await setDoc(doc(db,'att_months',P+m),clean({days}));
+  await setDoc(doc(db,CN('att_months'),m),clean({days}));
   const rows=Object.values(S.raw).filter(r=>String(r[7]).startsWith(m)).map(r=>JSON.stringify(r));
-  await setDoc(doc(db,'att_raw',P+m),{rows});
-  await setDoc(doc(db,'att_log',P+m),clean({rows:S.log.filter(l=>l.dt.startsWith(m))}));dirty.delete(m)}
+  await setDoc(doc(db,CN('att_raw'),m),{rows});
+  await setDoc(doc(db,CN('att_log'),m),clean({rows:S.log.filter(l=>l.dt.startsWith(m))}));dirty.delete(m)}
  if(g===gen){busy=false;S._u=0;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
  stat('クラウド保存済み')}catch(e){stat(e.code==='permission-denied'?'権限がありません(保存できません)':'保存エラー: '+e.message,true)}}
-const mine=async c=>(await getDocs(collection(db,c))).docs.filter(d=>d.id.startsWith('c2_')===(CO===2));
-CL.wipeCloud=async o=>{const del=async c=>{for(const d of await mine(c))await deleteDoc(doc(db,c,d.id))};
- if(o.days){await del('att_months');await del('att_raw')}if(o.log)await del('att_log');for(const id of (o.photoIds||[]))await deleteDoc(doc(db,'att_photos',id))};
+const mine=async c=>(await getDocs(collection(db,CN(c)))).docs;
+CL.wipeCloud=async o=>{const del=async c=>{for(const d of await mine(c))await deleteDoc(d.ref)};
+ if(o.days){await del('att_months');await del('att_raw')}if(o.log)await del('att_log');for(const id of (o.photoIds||[]))await deleteDoc(doc(db,CN('att_photos'),id))};
 CL.flush=async()=>{clearTimeout(tm0);await doPush()};
 async function pull(){stat('読込中…');try{
  const loc=window.LV!=='view'&&(S._u===1||(S._u===undefined&&HASC));
- const m=await getDoc(doc(db,'att_meta',P?'c2':'main'));
- try{const o=await getDoc(doc(db,'att_meta',P?'main':'c2')),n=o.exists()&&(o.data().cfg||{}).coName;if(n)localStorage.setItem('ldy_att_name'+(3-CO),n)}catch(e){}
+ const m=await getDoc(doc(db,CN('att_meta'),'main'));
+ try{const o=await getDoc(doc(db,CO===2?'att_meta':'att2_meta','main')),n=o.exists()&&(o.data().cfg||{}).coName;if(n)localStorage.setItem('ldy_att_name'+(3-CO),n)}catch(e){}
  if(m.exists()){const d=m.data(),mg=(a,b)=>loc?Object.assign({},a||{},b||{}):(a||{}),c=Object.assign({},d.cfg||{});if(c.sch)c.sch=c.sch.map(x=>String(x).split('|'));if(c.sch&&c.lt===undefined){if(c.mt===undefined){c.mt={};c.lt={};if(c.sch[1]&&c.sch[1][0]==='08:45'){c.mt[1]='08:45';c.lt[1]='09:00'}}else if(c.mt[1]==='08:45'&&c.sch[1]&&c.sch[1][0]==='09:00'){c.sch[1][0]='08:45';c.lt={1:'09:00'}}else c.lt={}}
   S.emps=mg(d.emps,S.emps);S.gr=mg(d.gr,S.gr);S.dc=mg(d.dc,S.dc);S.dcm=mg(d.dcm,S.dcm);S.bk=mg(d.bk,S.bk);S.src=mg(d.src,S.src);S.sl=mg(d.sl,S.sl);S.pe=mg(d.pe,S.pe);S.cm=mg(d.cm,S.cm);S.ap=mg(d.ap,S.ap);S.ck=mg(d.ck,S.ck);S.rq=mg(d.rq,S.rq);S.plg=mg(d.plg,S.plg);S.pla=mg(d.pla,S.pla);S.lv=loc?[...new Map([...(d.lv||[]),...S.lv].map(r=>[r.id,r])).values()]:(d.lv||[]);S.ph=mg(d.ph,S.ph);S.ov=mg(d.ov,S.ov);
   if(!(loc&&S.hol.length))S.hol=mig(d.hol);if(!(loc&&S.bulk.length))S.bulk=mig(d.bulk);if(!loc&&d.wk)S.wk=d.wk;
@@ -522,8 +522,11 @@ async function pull(){stat('読込中…');try{
  render()}catch(e){stat(e.code==='permission-denied'?'権限がありません(管理者のみ閲覧できます)':'読込エラー: '+e.message,true)}}
 onAuthStateChanged(auth,async u=>{window.ME=u?u.email:'';document.getElementById('user-email').textContent=u?u.email:'';
  if(!u){document.getElementById('login').style.display='flex';lockUI();stat('未ログイン');return}
- let lv='';try{const r=await getDoc(doc(db,'user_roles',u.email));if(r.exists()&&r.data().attAccess===true)lv=r.data().attReadOnly===true?'view':'edit'}catch(e){}
- if(!lv){document.getElementById('le').textContent='勤怠管理の権限がありません。管理者に attAccess の付与を依頼してください。';lockUI();await signOut(auth);return}
+ let lv='',d={};try{const r=await getDoc(doc(db,'user_roles',u.email));if(r.exists())d=r.data()}catch(e){}
+ const perm=n=>{const v=d['att'+n];if(v!==undefined)return v==='edit'||v==='view'?v:'';return n===1&&d.attAccess===true?(d.attReadOnly===true?'view':'edit'):''},can=n=>!!perm(n);window.ALLOW=[1,2].filter(can);
+ if(!can(CO)&&can(3-CO)){try{localStorage.setItem('ldy_att_co',3-CO);location.reload();return}catch(e){}}
+ lv=perm(CO);
+ if(!lv){document.getElementById('le').textContent='勤怠管理の権限がありません。管理者に att1（会社1）または att2（会社2）の設定を依頼してください。';lockUI();await signOut(auth);return}
  window.LV=lv;document.getElementById('lv').textContent=lv==='edit'?'編集可':'閲覧のみ';
  document.getElementById('login').style.display='none';document.getElementById('le').textContent='';unlock();pull()});
 const doLogin=()=>signInWithEmailAndPassword(auth,document.getElementById('em').value,document.getElementById('pw').value).catch(e=>document.getElementById('le').textContent='失敗: '+e.code);
