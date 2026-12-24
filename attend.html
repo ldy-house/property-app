@@ -91,7 +91,7 @@ a.nl{color:inherit;text-decoration:none;border-bottom:1px dotted #99a}a.nl:hover
 <div class="hdr-right"><span class="hdr-user" id="user-email"></span><small id="st2">未ログイン</small><button class="btn-logout" id="lo">ログアウト</button></div>
 </header>
 <div class="tabbar">
-<div class="row2"><button class="btn g sm" id="co1" onclick="setCo(1)">会社1</button><button class="btn g sm" id="co2" onclick="setCo(2)">会社2</button></div><span class="sep"></span><nav id="nav"><button data-t="home" class="on">ホーム</button><button data-t="book">月次出勤簿</button><button data-t="grid">全員一覧</button><button data-t="sum">集計・給与</button><button data-t="plv">有給管理</button><span class="sep"></span><button data-t="imp">取込</button><button data-t="emp">設定</button><button data-t="data">元データ</button></nav>
+<div class="row2"><button class="btn g sm" id="co1" onclick="setCo(1)">会社1</button><button class="btn g sm" id="co2" onclick="setCo(2)">会社2</button></div><span class="sep"></span><nav id="nav"><button data-t="home" class="on">ホーム</button><button data-t="book">月次出勤簿</button><button data-t="grid">全員一覧</button><button data-t="sum">集計・給与</button><button data-t="plv">有給管理</button><button data-t="per">期間集計</button><span class="sep"></span><button data-t="imp">取込</button><button data-t="emp">設定</button><button data-t="data">元データ</button></nav>
 <div class="hr"><button class="mb" id="mp">◀</button><input type="month" id="ym"><button class="mb" id="mn">▶</button></div>
 </div>
 <div id="login"><div class="card"><h2>勤怠管理 ログイン</h2><p class="mu">LDY 出勤簿システム</p><input type="text" id="em" placeholder="メールアドレス"><input type="password" id="pw" placeholder="パスワード"><button class="btn" id="li" style="width:100%">ログイン</button><p><small id="le" style="color:var(--bad)"></small></p></div></div>
@@ -148,6 +148,13 @@ a.nl{color:inherit;text-decoration:none;border-bottom:1px dotted #99a}a.nl:hover
 <div class="card"><h2>社員別の状況(本日時点)</h2><div class="wrap"><table id="pt" class="z"></table></div>
 <p><small>付与: 法定付与は、入社日から6ヶ月後に10日、以後1年ごとに 11・12・14・16・18・20日(週5日勤務)。会社付与は、詳細の下の欄から追加します。有効期限は付与日から2年(古い付与分から消化)。消化元: 有給を取った日は、「自分の有給」「会社付与」「消化しない」から選べます。会社の一斉有給の日は、社員ごとの既定(表の「一斉有給の消化元」)に従い、日ごとに変更もできます。年5日: 10日以上付与された人は、付与日から1年以内に自分の有給を5日取得する必要があります(会社付与・消化しない分は数えません)。出勤率8割の判定はしていません。満たさない場合は、詳細の「付与日数」を直接変更してください。</small></p></div>
 <div class="card" id="pd" style="display:none"></div></section>
+
+<section class="tab" id="per"><div class="ph"><h1>期間集計</h1><p>期間・人・項目を選ぶと表になります。数字にマウスを乗せると該当日が出ます。</p></div>
+<div class="card"><h2>期間</h2><input type="date" id="pf"> ～ <input type="date" id="pto">
+<h2 style="margin-top:14px">人</h2><p><button class="btn g sm" id="pall">全員選択</button><button class="btn g sm" id="pnone">全解除</button></p><div id="pu"></div>
+<h2 style="margin-top:14px">項目</h2><div id="pi"></div></div>
+<div class="card"><button class="btn" id="ppdf">PDF出力（表と明細）</button> <button class="btn g" id="pcsv">CSV出力</button><div class="wrap" style="margin-top:12px"><table id="pr" class="z"></table></div></div>
+<div class="card"><h2>遅刻・休みの明細</h2><div class="pills" id="pk"></div><button class="btn g" id="pcsv2">明細をCSV出力</button><div class="wrap" style="margin-top:12px"><table id="pdt" class="z"></table></div></div></section>
 
 <section class="tab" id="sum"><div class="ph"><h1>集計・給与</h1><p>月ごとの勤怠集計と給与の概算です。</p></div>
 <div class="card"><button class="btn" id="csv">CSV出力(給与計算用)</button><div class="wrap" style="margin-top:12px"><table id="st" class="z"></table></div></div></section>
@@ -501,7 +508,7 @@ async function doPush(){const g=gen;try{
   await setDoc(doc(db,CN('att_log'),m),clean({rows:S.log.filter(l=>l.dt.startsWith(m))}));dirty.delete(m)}
  if(g===gen){busy=false;S._u=0;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
  stat('クラウド保存済み')}catch(e){stat(e.code==='permission-denied'?'権限がありません(保存できません)':'保存エラー: '+e.message,true)}}
-const mine=async c=>(await getDocs(collection(db,CN(c)))).docs;
+const mine=async c=>(await getDocs(collection(db,CN(c)))).docs.filter(d=>!d.id.startsWith('c2_'));
 CL.wipeCloud=async o=>{const del=async c=>{for(const d of await mine(c))await deleteDoc(d.ref)};
  if(o.days){await del('att_months');await del('att_raw')}if(o.log)await del('att_log');for(const id of (o.photoIds||[]))await deleteDoc(doc(db,CN('att_photos'),id))};
 CL.flush=async()=>{clearTimeout(tm0);await doPush()};
@@ -555,6 +562,11 @@ body.psheet #ps{display:block}
 #ps td.e{background:#e2efda}
 #ps td.m{background:#a9d08e}
 #ps .sum{margin-top:2mm;font-size:10pt}
+#ps h3{font-size:11pt;margin:4mm 0 1.5mm}
+#ps table.rp{table-layout:auto;font-size:9pt}
+#ps .rp th,#ps .rp td{height:6mm}
+#ps .rp th{background:#ddebf7}
+#ps .rp tr{break-inside:avoid}
 }
 </style>
 <div id="ps"></div>
@@ -610,4 +622,82 @@ b.after(a);
 })();
 </script>
 <!-- ▲ 出勤簿PDF出力 ▲ -->
+<script>
+/* ▼ 期間集計 ▼ */
+(function(){
+// [キー, 表示名, 1日分の値, 時間かどうか, 最初から選択]
+const IT=[
+['work','出勤日数',i=>i.t==='work'?1:i.t==='half'?.5:0],
+['lc','遅刻回数',i=>i.late?1:0,0,1],
+['lm','遅刻時間',i=>i.late,1],
+['ec','早退回数',i=>i.early?1:0,0,1],
+['em','早退時間',i=>i.early,1],
+['ab','欠勤回数',i=>i.t==='abs'&&!i.np?1:0,0,1],
+['mc0','打刻忘れ回数',i=>i.mc0,0,1],
+['mc','打刻漏れ(未修正)',i=>i.mc],
+['fw','外勤回数',i=>i.fw?1:0,0,1],
+['dl','遅延証',i=>i.ex||i.mlx?1:0],
+['ml','掃除遅刻回数',i=>i.ml>0?1:0],
+['pl','有給日数',i=>i.t==='pl'||i.t==='bulk'?1:i.t==='half'?.5:0],
+['off','無給休暇',i=>i.t==='off'?1:0],
+['ot','残業時間',i=>i.ot,1],
+['hot','休日労働',i=>i.hot,1]];
+const KEY='ldy_att_per'+CO;
+let c={from:today.slice(0,8)+'01',to:today,items:IT.filter(x=>x[4]).map(x=>x[0]),off:[]};
+try{Object.assign(c,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
+let rows=[],det=[],DF='すべて';
+const KD=['すべて','遅刻','早退','欠勤','有給・半休','無給休暇'];
+const chk=(a,v,l,on)=>`<label style="display:inline-block;margin:3px 14px 3px 0;white-space:nowrap"><input type="checkbox" data-${a}="${v}"${on?' checked':''}> ${l}</label>`;
+const DH=['日付','氏名','区分','時間・日数','出勤','退勤','申請','理由・コメント'];
+const shown=()=>det.filter(x=>DF==='すべて'||x.k===DF);
+function line(x){const i=x.i,q=i.rq||{};return[x.dt+'('+WD[new Date(x.dt).getDay()]+')',nm(x.u),x.t,x.x,i.i1||'',i.o1||'',q.st==='yes'?'あり'+(q.late?'(事後)':''):q.st==='no'?'なし':'未確認',[q.r,i.cm].filter(Boolean).join(' / ')]}
+function draw(){
+  if(!$('#per').classList.contains('on'))return;
+  $('#pf').value=c.from;$('#pto').value=c.to;
+  const all=srtE(Object.keys(S.emps)),us=all.filter(u=>!c.off.includes(u)),its=IT.filter(x=>c.items.includes(x[0]));
+  $('#pu').innerHTML=all.map(u=>chk('u',u,esc(nm(u)),!c.off.includes(u))).join('')||'<small>社員がいません</small>';
+  $('#pi').innerHTML=IT.map(x=>chk('i',x[0],x[1],c.items.includes(x[0]))).join('');
+  document.querySelectorAll('#pu input').forEach(x=>x.onchange=()=>{c.off=c.off.filter(u=>u!==x.dataset.u);if(!x.checked)c.off.push(x.dataset.u);keep();draw()});
+  document.querySelectorAll('#pi input').forEach(x=>x.onchange=()=>{c.items=c.items.filter(k=>k!==x.dataset.i);if(x.checked)c.items.push(x.dataset.i);keep();draw()});
+  rows=[];det=[];$('#pk').innerHTML='';$('#pdt').innerHTML='';
+  if(!c.from||!c.to||c.from>c.to){$('#pr').innerHTML='<tr><td>期間を正しく指定してください</td></tr>';return}
+  const sum=its.map(()=>0),tips=[];
+  us.forEach(u=>{const v=its.map(()=>0),d=its.map(()=>[]);let dt=c.from,n=0;
+    while(dt<=c.to&&n++<750){const i=info(u,dt);if(i.t!=='out'){const add=(k,t,x)=>det.push({k,t,x,u,dt,i});
+      if(i.late)add('遅刻','遅刻',hm(i.late));if(i.ex)add('遅刻','遅刻(遅延証)',hm(i.ex));if(i.early)add('早退','早退',hm(i.early));
+      if(i.t==='abs')add('欠勤',i.np?'打刻なし':'欠勤','');if(i.t==='pl'||i.t==='bulk')add('有給・半休',i.t==='bulk'?'一斉有給':'有給','1日');
+      if(i.t==='half')add('有給・半休',i.hd==='am'?'午前半休':'午後半休','0.5日');if(i.t==='off')add('無給休暇','無給休暇','1日')}
+      its.forEach((x,j)=>{const q=x[2](i)||0;if(q){v[j]+=q;d[j].push(dt.slice(5).replace('-','/'))}});
+      dt=new Date(Date.parse(dt+'T00:00:00Z')+864e5).toISOString().slice(0,10)}
+    v.forEach((q,j)=>sum[j]+=q);rows.push([nm(u),...v.map((q,j)=>its[j][3]?hm(q):q)]);tips.push(d.map(a=>a.join(' ')))});
+  $('#pr').innerHTML='<tr><th class="l">氏名</th>'+its.map(x=>`<th>${x[1]}</th>`).join('')+'</tr>'
+    +rows.map((r,k)=>'<tr><td class="l">'+esc(r[0])+'</td>'+r.slice(1).map((q,j)=>`<td title="${tips[k][j]}">${q}</td>`).join('')+'</tr>').join('')
+    +'<tr><td class="l"><b>合計</b></td>'+sum.map((q,j)=>`<td><b>${its[j][3]?hm(q):q}</b></td>`).join('')+'</tr>';
+  rows.unshift(['氏名',...its.map(x=>x[1])]);
+  det.sort((a,b)=>a.dt.localeCompare(b.dt));
+  $('#pk').innerHTML=KD.map(k=>`<button class="btn g${DF===k?' on':''}" data-f="${k}">${k} <b>${k==='すべて'?det.length:det.filter(x=>x.k===k).length}</b></button>`).join('');
+  document.querySelectorAll('#pk button').forEach(b=>b.onclick=()=>{DF=b.dataset.f;draw()});
+  const L=shown();
+  $('#pdt').innerHTML=L.length?'<tr>'+DH.map(x=>`<th>${x}</th>`).join('')+'</tr>'+L.map((x,n)=>`<tr class="row" data-n="${n}">`+line(x).map(v=>`<td>${esc(v)}</td>`).join('')+'</tr>').join(''):'<tr><td>該当はありません</td></tr>';
+  document.querySelectorAll('#pdt tr[data-n]').forEach(r=>r.onclick=()=>{const x=L[r.dataset.n];edit(x.u,x.dt)});
+}
+$('#pf').onchange=e=>{c.from=e.target.value;keep();draw()};
+$('#pto').onchange=e=>{c.to=e.target.value;keep();draw()};
+$('#pall').onclick=()=>{c.off=[];keep();draw()};
+$('#pnone').onclick=()=>{c.off=Object.keys(S.emps);keep();draw()};
+const csv=(rows,name)=>{const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));
+  a.download=name+'_'+myName()+'_'+c.from+'_'+c.to+'.csv';a.click()};
+$('#pcsv').onclick=()=>{if(rows.length>1)csv(rows,'期間集計')};
+$('#pcsv2').onclick=()=>{const L=shown();if(L.length)csv([DH,...L.map(line)],'遅刻休み明細')};
+$('#ppdf').onclick=()=>{if(rows.length<2){alert('出力するデータがありません');return}
+  const tb=(head,body)=>'<table class="rp"><thead><tr>'+head.map(x=>`<th>${esc(x)}</th>`).join('')+'</tr></thead><tbody>'+body.map(r=>'<tr>'+r.map(v=>`<td>${esc(v)}</td>`).join('')+'</tr>').join('')+'</tbody></table>';
+  const total=[...$('#pr').querySelectorAll('tr:last-child td')].map(x=>x.textContent),L=shown();
+  $('#ps').innerHTML=`<div class="pg"><h1>勤怠 期間集計</h1><div style="text-align:right">${esc(myName())}　${c.from} ～ ${c.to}</div><h3>人ごとの集計</h3>`
+    +tb(rows[0],[...rows.slice(1),total])+`<h3>遅刻・休みの明細${DF==='すべて'?'':'（'+DF+'）'}</h3>`+(L.length?tb(DH,L.map(line)):'<p>該当はありません</p>')+'</div>';
+  document.body.classList.add('psheet');const t=document.title;document.title='期間集計_'+myName()+'_'+c.from+'_'+c.to;window.print();document.title=t};
+const base=render;render=function(){base();draw()};
+})();
+</script>
 </body></html>
