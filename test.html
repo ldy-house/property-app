@@ -153,7 +153,8 @@ a.nl{color:inherit;text-decoration:none;border-bottom:1px dotted #99a}a.nl:hover
 <div class="card"><h2>期間</h2><input type="date" id="pf"> ～ <input type="date" id="pto">
 <h2 style="margin-top:14px">人</h2><p><button class="btn g sm" id="pall">全員選択</button><button class="btn g sm" id="pnone">全解除</button></p><div id="pu"></div>
 <h2 style="margin-top:14px">項目</h2><div id="pi"></div></div>
-<div class="card"><button class="btn" id="pcsv">CSV出力</button><div class="wrap" style="margin-top:12px"><table id="pr" class="z"></table></div></div></section>
+<div class="card"><button class="btn" id="pcsv">CSV出力</button><div class="wrap" style="margin-top:12px"><table id="pr" class="z"></table></div></div>
+<div class="card"><h2>遅刻・休みの明細</h2><div class="pills" id="pk"></div><button class="btn g" id="pcsv2">明細をCSV出力</button><div class="wrap" style="margin-top:12px"><table id="pdt" class="z"></table></div></div></section>
 
 <section class="tab" id="sum"><div class="ph"><h1>集計・給与</h1><p>月ごとの勤怠集計と給与の概算です。</p></div>
 <div class="card"><button class="btn" id="csv">CSV出力(給与計算用)</button><div class="wrap" style="margin-top:12px"><table id="st" class="z"></table></div></div></section>
@@ -640,8 +641,12 @@ const KEY='ldy_att_per'+CO;
 let c={from:today.slice(0,8)+'01',to:today,items:IT.filter(x=>x[4]).map(x=>x[0]),off:[]};
 try{Object.assign(c,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
-let rows=[];
+let rows=[],det=[],DF='すべて';
+const KD=['すべて','遅刻','早退','欠勤','有給・半休','無給休暇'];
 const chk=(a,v,l,on)=>`<label style="display:inline-block;margin:3px 14px 3px 0;white-space:nowrap"><input type="checkbox" data-${a}="${v}"${on?' checked':''}> ${l}</label>`;
+const DH=['日付','氏名','区分','時間・日数','出勤','退勤','申請','理由・コメント'];
+const shown=()=>det.filter(x=>DF==='すべて'||x.k===DF);
+function line(x){const i=x.i,q=i.rq||{};return[x.dt+'('+WD[new Date(x.dt).getDay()]+')',nm(x.u),x.t,x.x,i.i1||'',i.o1||'',q.st==='yes'?'あり'+(q.late?'(事後)':''):q.st==='no'?'なし':'未確認',[q.r,i.cm].filter(Boolean).join(' / ')]}
 function draw(){
   if(!$('#per').classList.contains('on'))return;
   $('#pf').value=c.from;$('#pto').value=c.to;
@@ -650,25 +655,37 @@ function draw(){
   $('#pi').innerHTML=IT.map(x=>chk('i',x[0],x[1],c.items.includes(x[0]))).join('');
   document.querySelectorAll('#pu input').forEach(x=>x.onchange=()=>{c.off=c.off.filter(u=>u!==x.dataset.u);if(!x.checked)c.off.push(x.dataset.u);keep();draw()});
   document.querySelectorAll('#pi input').forEach(x=>x.onchange=()=>{c.items=c.items.filter(k=>k!==x.dataset.i);if(x.checked)c.items.push(x.dataset.i);keep();draw()});
-  rows=[];
+  rows=[];det=[];$('#pk').innerHTML='';$('#pdt').innerHTML='';
   if(!c.from||!c.to||c.from>c.to){$('#pr').innerHTML='<tr><td>期間を正しく指定してください</td></tr>';return}
   const sum=its.map(()=>0),tips=[];
   us.forEach(u=>{const v=its.map(()=>0),d=its.map(()=>[]);let dt=c.from,n=0;
-    while(dt<=c.to&&n++<750){const i=info(u,dt);if(i.t!=='out')its.forEach((x,j)=>{const q=x[2](i)||0;if(q){v[j]+=q;d[j].push(dt.slice(5).replace('-','/'))}});
+    while(dt<=c.to&&n++<750){const i=info(u,dt);if(i.t!=='out'){const add=(k,t,x)=>det.push({k,t,x,u,dt,i});
+      if(i.late)add('遅刻','遅刻',hm(i.late));if(i.ex)add('遅刻','遅刻(遅延証)',hm(i.ex));if(i.early)add('早退','早退',hm(i.early));
+      if(i.t==='abs')add('欠勤',i.np?'打刻なし':'欠勤','');if(i.t==='pl'||i.t==='bulk')add('有給・半休',i.t==='bulk'?'一斉有給':'有給','1日');
+      if(i.t==='half')add('有給・半休',i.hd==='am'?'午前半休':'午後半休','0.5日');if(i.t==='off')add('無給休暇','無給休暇','1日')}
+      its.forEach((x,j)=>{const q=x[2](i)||0;if(q){v[j]+=q;d[j].push(dt.slice(5).replace('-','/'))}});
       dt=new Date(Date.parse(dt+'T00:00:00Z')+864e5).toISOString().slice(0,10)}
     v.forEach((q,j)=>sum[j]+=q);rows.push([nm(u),...v.map((q,j)=>its[j][3]?hm(q):q)]);tips.push(d.map(a=>a.join(' ')))});
   $('#pr').innerHTML='<tr><th class="l">氏名</th>'+its.map(x=>`<th>${x[1]}</th>`).join('')+'</tr>'
     +rows.map((r,k)=>'<tr><td class="l">'+esc(r[0])+'</td>'+r.slice(1).map((q,j)=>`<td title="${tips[k][j]}">${q}</td>`).join('')+'</tr>').join('')
     +'<tr><td class="l"><b>合計</b></td>'+sum.map((q,j)=>`<td><b>${its[j][3]?hm(q):q}</b></td>`).join('')+'</tr>';
   rows.unshift(['氏名',...its.map(x=>x[1])]);
+  det.sort((a,b)=>a.dt.localeCompare(b.dt));
+  $('#pk').innerHTML=KD.map(k=>`<button class="btn g${DF===k?' on':''}" data-f="${k}">${k} <b>${k==='すべて'?det.length:det.filter(x=>x.k===k).length}</b></button>`).join('');
+  document.querySelectorAll('#pk button').forEach(b=>b.onclick=()=>{DF=b.dataset.f;draw()});
+  const L=shown();
+  $('#pdt').innerHTML=L.length?'<tr>'+DH.map(x=>`<th>${x}</th>`).join('')+'</tr>'+L.map((x,n)=>`<tr class="row" data-n="${n}">`+line(x).map(v=>`<td>${esc(v)}</td>`).join('')+'</tr>').join(''):'<tr><td>該当はありません</td></tr>';
+  document.querySelectorAll('#pdt tr[data-n]').forEach(r=>r.onclick=()=>{const x=L[r.dataset.n];edit(x.u,x.dt)});
 }
 $('#pf').onchange=e=>{c.from=e.target.value;keep();draw()};
 $('#pto').onchange=e=>{c.to=e.target.value;keep();draw()};
 $('#pall').onclick=()=>{c.off=[];keep();draw()};
 $('#pnone').onclick=()=>{c.off=Object.keys(S.emps);keep();draw()};
-$('#pcsv').onclick=()=>{if(rows.length<2)return;const a=document.createElement('a');
+const csv=(rows,name)=>{const a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));
-  a.download='期間集計_'+myName()+'_'+c.from+'_'+c.to+'.csv';a.click()};
+  a.download=name+'_'+myName()+'_'+c.from+'_'+c.to+'.csv';a.click()};
+$('#pcsv').onclick=()=>{if(rows.length>1)csv(rows,'期間集計')};
+$('#pcsv2').onclick=()=>{const L=shown();if(L.length)csv([DH,...L.map(line)],'遅刻休み明細')};
 const base=render;render=function(){base();draw()};
 })();
 </script>
