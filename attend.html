@@ -222,6 +222,13 @@ function undo(u,dt,f,from,to){const v=x=>x==='削除'?'':String(x||''),now=Date.
   gone.push(l);cur=v(l.a);
   if(cur===v(to)){S.log=S.log.filter(x=>!gone.includes(x));dirty.add(dt.slice(0,7));return true}}
  return false}
+// 表示用: 過去の記録も、10秒以内に元へ戻した往復は隠す(データは残す)
+function visLog(){const v=x=>x==='削除'?'':String(x||''),G={};let out=[];
+ for(const l of [...S.log].sort((x,y)=>x.ts-y.ts)){const g=G[l.u+'|'+l.dt+'|'+l.f]||(G[l.u+'|'+l.dt+'|'+l.f]=[]),item=l.f==='有給(付与・調整)',gone=[];let cur=v(l.a),hit=false;
+  for(const p of g.filter(p=>!item||(l.b==='削除'&&!p.a&&p.b===l.a)).reverse()){
+   if(p.by!==l.by||l.ts-p.ts>10000||v(p.b)!==cur)break;gone.push(p);cur=v(p.a);if(cur===v(l.b)){hit=true;break}}
+  if(hit){gone.forEach(p=>g.splice(g.indexOf(p),1));out=out.filter(x=>!gone.includes(x))}else{g.push(l);out.push(l)}}
+ return out}
 function lg(u,dt,f,a,b){a=a||'';b=b||'';if(a===b||undo(u,dt,f,a,b))return;S.log.push({ts:Date.now(),by:window.ME||'',u,n:nm(u),dt,f,a,b});dirty.add(dt.slice(0,7))}
 const ttl=i=>[i.inFw?'出勤外勤: '+(i.locIn||'場所情報なし'):'',i.outFw?'退勤外勤: '+(i.locOut||'場所情報なし'):'',i.note?'理由: '+i.note:'',i.late?'遅刻'+i.late+'分':'',i.ex?'遅延証'+i.ex+'分':'',i.early?'早退'+i.early+'分':'',i.cm?'コメント: '+i.cm:''].filter(Boolean).join(' ');
 const tm=x=>{const m=/(\d{1,2}):(\d\d)/.exec(x||'');return m?+m[1]*60+ +m[2]:null};
@@ -297,7 +304,7 @@ function bindPl(u){document.querySelectorAll('#pd .pg').forEach(x=>x.onchange=()
  const ad=$('#pa_a');if(ad)ad.onclick=()=>{const t=$('#pa_t').value,d=$('#pa_d').value,n=+$('#pa_n').value,m=$('#pa_m').value.trim(),x=$('#pa_x').value;if(!d||!n)return;if(t==='co'&&n<0){alert('会社付与は＋の日数で入力してください');return}const a={d,n,memo:m};if(t==='co')a.k='co';if(x)a.x=x;(S.pla[u]=S.pla[u]||[]).push(a);lg(u,d,'有給(付与・調整)','',(t==='co'?'会社付与 ':'')+(n>0?'+':'')+n+'日 '+m);save();render()}}
 let LI={};const fdt=ts=>{const d=new Date(ts);return (d.getMonth()+1)+'/'+d.getDate()+' '+pad(d.getHours())+':'+pad(d.getMinutes())},ft=l=>l.f+': '+(l.a||'(なし)')+' → '+(l.b||'(なし)');
 const hist=(u,dt)=>(LI[u+'|'+dt]||[]).map(l=>`<div class="mu" style="font-size:11.5px">✎ ${esc(ft(l))} (${esc(l.by||'—')} ${fdt(l.ts)})</div>`).join('');
-function histTable(u){const L=S.log.filter(l=>l.u===u&&l.dt.startsWith(ym)).sort((a,b)=>b.ts-a.ts);return '<tr><th>編集日時</th><th>編集者</th><th>対象日</th><th>項目</th><th>変更前</th><th>変更後</th></tr>'+(L.length?L.map(l=>'<tr><td>'+new Date(l.ts).toLocaleString('ja-JP')+'</td>'+[l.by,l.dt,l.f,l.a,l.b].map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan=6 class=l>この月の編集はありません</td></tr>')}
+function histTable(u){const L=visLog().filter(l=>l.u===u&&l.dt.startsWith(ym)).sort((a,b)=>b.ts-a.ts);return '<tr><th>編集日時</th><th>編集者</th><th>対象日</th><th>項目</th><th>変更前</th><th>変更後</th></tr>'+(L.length?L.map(l=>'<tr><td>'+new Date(l.ts).toLocaleString('ja-JP')+'</td>'+[l.by,l.dt,l.f,l.a,l.b].map(x=>'<td>'+esc(x)+'</td>').join('')+'</tr>').join(''):'<tr><td colspan=6 class=l>この月の編集はありません</td></tr>')}
 let RI=null,RN=-1;
 function ridx(){const n=Object.keys(S.raw).length;if(RN!==n){RI={};Object.values(S.raw).forEach(r=>{const m=/^(\d\d)-(\d\d)-(\d\d)/.exec(r[5]||'');if(!m)return;const k=r[4]+'|20'+m[1]+'-'+m[2]+'-'+m[3];(RI[k]=RI[k]||[]).push(r)});RN=n}return RI}
 function inP(a,dt){return a.some(p=>p.s<=dt&&dt<=(p.e||p.s))}
@@ -446,7 +453,7 @@ function render(){
 clean(S);
 LVP={};S.lv.forEach(r=>{if(!r.ok)eachD(r.d0,r.d1,d=>{(LVP[r.u+'|'+d]=LVP[r.u+'|'+d]||[]).push(r)})});
 LVI={};S.lv.forEach(r=>{if(!r.ok)return;eachD(r.d0,r.d1,d=>{const k=r.u+'|'+d;if(!LVI[k]||(r.paid&&!LVI[k].paid))LVI[k]=r})});
-LI={};S.log.forEach(l=>{(LI[l.u+'|'+l.dt]=LI[l.u+'|'+l.dt]||[]).push(l)});
+LI={};visLog().forEach(l=>{(LI[l.u+'|'+l.dt]=LI[l.u+'|'+l.dt]||[]).push(l)});
 plist('hol','#hl');plist('bulk','#bl');$('#wk').innerHTML=WD.split('').map((c,i)=>`<label style="margin-right:12px"><input type=checkbox ${S.wk.includes(i)?'checked':''} onchange="togW(${i},this.checked)">${c}</label>`).join('');
 coBar();$('#c_name').onchange=e=>{S.cfg.coName=e.target.value.trim();save();render()};
 const c=S.cfg;$('#c_brk').value=c.brk;$('#c_pre').value=c.pre??5;$('#c_pre').onchange=e=>{c.pre=Math.max(0,+e.target.value||0);save();render()};$('#c_cap').value=c.cap;$('#c_hrate').value=c.hrate;$('#c_hrs').value=c.hrs;$('#c_rate').value=c.rate;$('#c_gs').value=c.gs;$('#c_hs').value=c.hs;$('#c_he').value=c.he;
@@ -624,6 +631,7 @@ async function pull(){CL.ready=false;hold(true);stat('読込中…');try{
   if(loc){[S,BASE].forEach(D=>{Object.keys(D.days).forEach(k=>dirty.add(dayM(k).slice(0,7)));Object.values(D.raw).forEach(r=>dirty.add(String(r[7]).slice(0,7)));D.log.forEach(l=>dirty.add(l.dt.slice(0,7)))});CL.push()}
   else{persist();stat('クラウド読込済み')}}
  else if(window.LV!=='view'){CL.ready=true;Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));CL.push()}
+ if(CL.ready&&window.LV==='edit'){const kept=new Set(window.visLog()),gone=S.log.filter(l=>!kept.has(l));if(gone.length){gone.forEach(l=>dirty.add(l.dt.slice(0,7)));S.log=S.log.filter(l=>kept.has(l));save()}}
  render()}catch(e){stat(e.code==='permission-denied'?'権限がありません(管理者のみ閲覧できます)':'読込エラー: '+e.message,true)}finally{hold(false)}}
 onAuthStateChanged(auth,async u=>{window.ME=u?u.email:'';document.getElementById('user-email').textContent=u?u.email:'';
  if(!u){document.getElementById('login').style.display='flex';lockUI();stat('未ログイン');return}
