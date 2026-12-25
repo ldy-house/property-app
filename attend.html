@@ -108,9 +108,11 @@ a.nl{color:inherit;text-decoration:none;border-bottom:1px dotted #99a}a.nl:hover
 <section class="tab" id="emp"><div class="ph"><h1>設定</h1><p>社員、勤務時間、休日、一斉有給を設定します。社員は、打刻がある人が上、打刻不要の人は最後に並びます。</p></div>
 <div class="pills" id="sp"><button class="btn g on" data-p="emp">社員</button><button class="btn g" data-p="sch">勤務時間</button><button class="btn g" data-p="hol">休日</button><button class="btn g" data-p="bulk">一斉有給</button><button class="btn g" data-p="pl">有給ルール</button><button class="btn g" data-p="sft">シフト</button><button class="btn g" data-p="dat">データ管理</button></div>
 <div class="card" data-p="pl"><h2>有給の付与ルール</h2>
-<p>最初の付与: 入社の <input type="number" id="r_first" style="width:60px"> ヶ月後　その後: <input type="number" id="r_every" style="width:60px"> ヶ月ごと　有効期限: <input type="number" id="r_exp" style="width:60px"> ヶ月</p>
-<p>付与日数（1回目から順にカンマ区切り。最後の数がその後も続きます）<br><input type="text" id="r_days" style="width:320px"></p>
-<p>2回目以降の付与日を全員そろえる場合（例: 04-01。空欄=入社日が基準） <input type="text" id="r_fix" style="width:80px" placeholder="MM-DD"></p>
+<p>方式: <select id="r_mode"><option value="join">入社日基準（法定と同じ形）</option><option value="base">基準日方式（基準日の在籍期間で日数を決定）</option></select></p>
+<p class="rb">基準日（毎年）: <input type="text" id="r_fix" style="width:80px" placeholder="MM-DD">　<label><input type="checkbox" id="r_init"> 入社後の初回付与もする</label>　<label><input type="checkbox" id="r_up"> 在籍期間を切り上げる（基準日から1年以内に達する年数で計算）</label></p>
+<p>初回: 入社の <input type="number" id="r_first" style="width:60px"> ヶ月後<span class="ra">　その後: <input type="number" id="r_every" style="width:60px"> ヶ月ごと</span>　有効期限: <input type="number" id="r_exp" style="width:60px"> ヶ月</p>
+<p>付与日数（在籍期間の短い順にカンマ区切り）<br><input type="text" id="r_days" style="width:320px"></p>
+<div class="wrap"><table id="r_tbl" class="z"></table></div>
 <p class="c-late" id="r_warn"></p><small>社員ごとに日数を変えるときは、「有給管理」で社員を開き、付与日数を直接変更します。ルールを変えると過去の分も計算し直します。</small></div>
 <div class="card" data-p="sft"><h2>シフトの種類</h2><table id="sp_list" class="z"></table><p><button class="btn g" id="sp_add">＋ シフトを追加</button></p>
 <h2>シフト制の人</h2><div id="sp_who"></div></div>
@@ -242,10 +244,16 @@ $('#lfile').onchange=async e=>{if(!confirm('「'+myName()+'」に取り込みま
 save();render();$('#llog').innerHTML=out.map(esc).join('<br>')+'<br><a href="#" onclick="go(\'plv\');return false" style="color:var(--pri);font-weight:600">→ 有給管理を見る</a>'};
 const tenure=j=>{if(!j)return '—';const [jy,jm,jd]=j.split('-').map(Number),[ty,tm2,td]=today.split('-').map(Number),m=(ty-jy)*12+(tm2-jm)-(td<jd?1:0);return m<0?'入社前':Math.floor(m/12)+'年'+(m%12)+'ヶ月'};
 const SRCL={own:'自分の有給',co:'会社付与',none:'消化しない'};
-const plRule=()=>Object.assign({first:6,every:12,exp:24,days:PLT,fix:''},S.cfg.pl||{});
-function grantD(join,n){const r=plRule(),g0=addM(join,r.first);if(!n)return g0;if(!r.fix)return addM(g0,r.every*n);let y=+g0.slice(0,4);if(y+'-'+r.fix<=g0)y++;return (y+n-1)+'-'+r.fix}
+const plRule=()=>{const r=Object.assign({first:6,every:12,exp:24,days:PLT,fix:'',init:true,up:true},S.cfg.pl||{});if(!r.mode)r.mode=r.fix?'base':'join';if(r.mode==='base'&&!r.fix)r.fix='04-01';return r};
+const monB=(a,b)=>{const [y,m,d]=a.split('-').map(Number),[Y,M2,D]=b.split('-').map(Number);return (Y-y)*12+M2-m-(D<d?1:0)};
+function grants(join,until){const r=plRule(),out=[],add=(d,n)=>out.push({d,std:r.days[Math.min(n,r.days.length-1)]});
+ if(r.mode!=='base'){for(let n=0;n<600;n++){const d=addM(join,r.first+r.every*n);if(d>until)break;add(d,n)}return out}
+ const g0=addM(join,r.first),from=r.init?g0:join;if(r.init&&g0<=until)add(g0,0);
+ for(let y=+from.slice(0,4);y<=+until.slice(0,4);y++){const d=y+'-'+r.fix;if(d<=from||d>until)continue;
+  const at=r.up?new Date(Date.parse(addM(d,12)+'T00:00:00Z')-864e5).toISOString().slice(0,10):d,n=Math.floor((monB(join,at)-r.first)/12);if(n>=0)add(d,n)}
+ return out}
 function plCalc(u,asOf){const e=S.emps[u],G=[],U=[];
- if(e.join)for(let n=0;;n++){const d=grantD(e.join,n),R0=plRule();if(d>asOf||(e.leave&&d>e.leave))break;const std=R0.days[Math.min(n,R0.days.length-1)],k=u+'|'+d;G.push({d,std,n:S.plg[k]!=null?S.plg[k]:std,exp:addM(d,R0.exp),k,adj:0,pool:'own',kind:'法定'})}
+ if(e.join)for(const {d,std} of grants(e.join,e.leave&&e.leave<asOf?e.leave:asOf)){const k=u+'|'+d;G.push({d,std,n:S.plg[k]!=null?S.plg[k]:std,exp:addM(d,plRule().exp),k,adj:0,pool:'own',kind:'法定'})}
  (S.pla[u]||[]).forEach((a,i)=>{if(a.n>0){const co=a.k==='co';G.push({d:a.d,std:a.n,n:a.n,exp:a.x||addM(a.d,24),adj:1,i,memo:a.memo,pool:co?'co':'own',kind:co?'会社付与':'調整'})}else U.push({d:a.d,n:-a.n,src:'調整',memo:a.memo,i,pool:'own'})});
  G.sort((a,b)=>a.d.localeCompare(b.d));
  const set=new Set();Object.keys(S.ov).forEach(k=>{if(k.startsWith(u+'|'))set.add(k.slice(u.length+1))});S.lv.forEach(r=>{if(r.u===u&&r.ok)eachD(r.d0,r.d1,d=>set.add(d))});S.bulk.forEach(p=>eachD(p.s,p.e||p.s,d=>set.add(d)));
@@ -254,7 +262,7 @@ function plCalc(u,asOf){const e=S.emps[u],G=[],U=[];
  U.filter(x=>x.d<=asOf).forEach(x=>{x.short=0;if(x.pool==='none')return;let need=x.n;for(const g of G){if(need<=0)break;if(g.pool!==x.pool||g.d>x.d||g.exp<=x.d||g.rem<=0)continue;const t=Math.min(g.rem,need);g.rem-=t;g.used+=t;need-=t}x.short=need;short[x.pool]+=need});
  const sm=(f,p)=>G.filter(g=>g.pool===p&&f(g)).reduce((a,g)=>a+g.rem,0),bal=sm(g=>g.exp>asOf,'own')-short.own,balCo=sm(g=>g.exp>asOf,'co')-short.co,expd=sm(g=>g.exp<=asOf,'own'),sched=U.filter(x=>x.d>asOf&&x.pool!=='none').reduce((a,x)=>a+x.n,0),cur=[...G].reverse().find(g=>g.kind==='法定'&&g.n>=10);
  let five=null;if(cur){const lim=addM(cur.d,12);five={from:cur.d,lim,used:U.filter(x=>x.pool==='own'&&x.d>=cur.d&&x.d<lim).reduce((a,x)=>a+x.n,0)}}
- const cnt=G.filter(g=>g.kind==='法定').length,nx0=e.join?grantD(e.join,cnt):'',nx=nx0&&!(e.leave&&nx0>e.leave)?{d:nx0,n:plRule().days[Math.min(cnt,plRule().days.length-1)]}:null;
+ const ng=e.join?grants(e.join,addM(asOf>e.join?asOf:e.join,36)).find(g=>g.d>asOf):null,nx=ng&&!(e.leave&&ng.d>e.leave)?{d:ng.d,n:ng.std}:null;
  return{G,U,bal,balCo,short:short.own,shortCo:short.co,expd,sched,five,nx,coN:G.filter(g=>g.pool==='co').length}}
 function plDetail(u){const e=S.emps[u],c=plCalc(u,today),T=(h,b)=>`<div class="wrap" style="max-height:260px;margin-bottom:12px"><table class="z"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${b}</table></div>`,
  opt=(cur)=>['own','co','none'].map(v=>`<option value="${v}"${cur===v?' selected':''}>${SRCL[v]}</option>`).join('');
@@ -720,8 +728,11 @@ const A=a=>String(a);
 function draw(){
   if(!$('#emp').classList.contains('on'))return;
   const r=plRule(),P=S.cfg.shifts||[],all=srtE(Object.keys(S.emps)),su=all.filter(u=>S.emps[u].shift);
-  $('#r_first').value=r.first;$('#r_every').value=r.every;$('#r_exp').value=r.exp;$('#r_days').value=r.days.join(',');$('#r_fix').value=r.fix;
-  const low=[10,11,12,14,16,18,20].some((v,n)=>r.days[Math.min(n,r.days.length-1)]<v)||r.first>6||r.every>12||r.exp<24;
+  $('#r_first').value=r.first;$('#r_every').value=r.every;$('#r_exp').value=r.exp;$('#r_days').value=r.days.join(',');$('#r_fix').value=r.fix;$('#r_mode').value=r.mode;$('#r_init').checked=r.init;$('#r_up').checked=r.up;
+  document.querySelectorAll('.rb').forEach(x=>x.style.display=r.mode==='base'?'':'none');document.querySelectorAll('.ra').forEach(x=>x.style.display=r.mode==='base'?'none':'');
+  const ten=n=>{const m=r.first+(r.mode==='base'?12:r.every)*n;return (m>=12?Math.floor(m/12)+'年':'')+(m%12?(m%12)+'ヶ月':'')};
+  $('#r_tbl').innerHTML='<tr><th>在籍期間</th>'+r.days.map((_,n)=>`<th>${ten(n)}${n===r.days.length-1?'以上':''}</th>`).join('')+'</tr><tr><td>付与日数</td>'+r.days.map(d=>`<td>${d}日</td>`).join('')+'</tr>';
+  const low=[10,11,12,14,16,18,20].some((v,n)=>r.days[Math.min(n,r.days.length-1)]<v)||r.first>6||(r.mode!=='base'&&r.every>12)||r.exp<24||(r.mode==='base'&&(!r.init||!r.up));
   $('#r_warn').textContent=low?'※ フルタイムの法定の最低基準を下回る可能性があります。確認してください。':'';
   $('#sp_list').innerHTML='<tr><th>名称</th><th>始業</th><th>終業</th><th>休憩(分)</th><th></th></tr>'+P.map((p,j)=>`<tr><td><input type="text" data-j="${j}" data-f="n" value="${esc(p.n)}" style="width:110px"></td><td><input type="time" data-j="${j}" data-f="s" value="${p.s}"></td><td><input type="time" data-j="${j}" data-f="e" value="${p.e}"></td><td><input type="number" data-j="${j}" data-f="b" value="${p.b}" style="width:70px"></td><td><button class="btn g sm" data-del="${j}">削除</button></td></tr>`).join('');
   $('#sp_who').innerHTML=all.map(u=>`<label style="display:inline-block;margin:3px 14px 3px 0"><input type="checkbox" data-su="${u}"${S.emps[u].shift?' checked':''}> ${esc(nm(u))}</label>`).join('');
@@ -736,8 +747,8 @@ function draw(){
   if(RO())document.querySelectorAll('#emp [data-p="pl"] input,#emp [data-p="sft"] input,#emp [data-p="sft"] select,#emp [data-p="sft"] button').forEach(x=>x.disabled=true);
 }
 function set(u,d,v){const nmv=x=>x==='off'?'休み':((S.cfg.shifts||[]).find(p=>p.id===x)||{}).n||'未設定';lg(u,d,'シフト',nmv(S.sft[u+'|'+d]),nmv(v));S.sft[u+'|'+d]=v}
-['first','every','exp','days','fix'].forEach(f=>$('#r_'+f).onchange=e=>{const r=Object.assign({},plRule()),v=e.target.value.trim();
-  if(f==='days'){const a=v.split(/[,、\s]+/).map(Number).filter(n=>n>=0);if(a.length)r.days=a}
+['first','every','exp','days','fix','mode','init','up'].forEach(f=>$('#r_'+f).onchange=e=>{const r=Object.assign({},plRule()),v=e.target.value.trim();
+  if(f==='init'||f==='up')r[f]=e.target.checked;else if(f==='mode')r.mode=v;else if(f==='days'){const a=v.split(/[,、\s]+/).map(Number).filter(n=>n>=0);if(a.length)r.days=a}
   else if(f==='fix'){if(v&&!/^(0\d|1[0-2])-([0-2]\d|3[01])$/.test(v)){alert('04-01 の形で入力してください');return}r.fix=v}
   else r[f]=Math.max(1,Math.round(+v)||r[f]);
   S.cfg.pl=r;save();render()});
