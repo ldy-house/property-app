@@ -58,7 +58,7 @@ tr.row{cursor:pointer}tr.row:hover td{background:#eef4ff!important}
 .hol td,td.hol,th.hol{background:#fff0f1}.c-abs{background:#ffe1e1}.c-pl{background:#e4f6ea}.we,.we td{background:#f5f6fa}.gray{background:#f1f2f5}
 tr.c-abs td{background:#ffe9e9}tr.c-pl td{background:#eaf7ee}
 .fw,tr.fw td{background:var(--fw)}.fwt{background:var(--fw);padding:0 3px;border-radius:3px}
-.c-late{color:var(--bad);font-weight:700}.chk{display:inline-block;background:var(--bad);color:#fff;border-radius:5px;font-size:11px;padding:1px 7px;margin-left:5px;font-weight:700;white-space:nowrap}.okc{display:inline-block;background:#dff5e8;color:#127a4c;border-radius:5px;font-size:11px;padding:1px 7px;margin-left:4px;white-space:nowrap}.ic{width:14px;height:14px;vertical-align:-2px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.e1{display:block;font-size:11px;color:var(--mute);line-height:1.25}.e1.miss{color:var(--bad);font-weight:700}.e2{display:block;font-weight:700;color:#b36b00;line-height:1.35}.mtc{display:inline-block;background:#ffe08a;color:#7a4300;border-radius:5px;font-size:11px;padding:1px 7px;margin-left:5px;font-weight:700;white-space:nowrap}.mt-near{background:#ff9f43;color:#3d1f00;font-weight:700;padding:1px 6px;border-radius:5px}.mt-late{background:#ffe08a;color:#7a4300;font-weight:700;padding:1px 6px;border-radius:5px}tr.nck td:first-child{box-shadow:inset 5px 0 0 var(--bad)}.phs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.th{display:inline-flex;flex-direction:column;align-items:center;gap:3px}.th img{height:72px;border-radius:6px;border:1px solid var(--line)}.sm{padding:1px 8px!important;font-size:12px;margin-left:4px;border-radius:6px!important}.dly{background:#8a5cf6;color:#fff;border-radius:4px;font-size:11px;padding:0 4px;margin-left:3px;font-weight:600}
+.c-late{color:var(--bad);font-weight:700}.chk{display:inline-block;background:var(--bad);color:#fff;border-radius:5px;font-size:11px;padding:1px 7px;margin-left:5px;font-weight:700;white-space:nowrap}.okc{display:inline-block;background:#dff5e8;color:#127a4c;border-radius:5px;font-size:11px;padding:1px 7px;margin-left:4px;white-space:nowrap}.ic{width:14px;height:14px;vertical-align:-2px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}.e1{display:block;font-size:11px;color:var(--mute);line-height:1.25}.e1.miss{color:var(--bad);font-weight:700}.e2{display:block;font-weight:700;color:#b36b00;line-height:1.35}.mtc{display:inline-block;background:#ffe08a;color:#7a4300;border-radius:5px;font-size:11px;padding:1px 7px;margin-left:5px;font-weight:700;white-space:nowrap}.mt-near{background:var(--near,#ff9f43);color:#3d1f00;font-weight:700;padding:1px 6px;border-radius:5px}.mt-late{background:var(--clean,#ffe08a);color:#7a4300;font-weight:700;padding:1px 6px;border-radius:5px}tr.nck td:first-child{box-shadow:inset 5px 0 0 var(--bad)}.phs{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0}.th{display:inline-flex;flex-direction:column;align-items:center;gap:3px}.th img{height:72px;border-radius:6px;border:1px solid var(--line)}.sm{padding:1px 8px!important;font-size:12px;margin-left:4px;border-radius:6px!important}.dly{background:#8a5cf6;color:#fff;border-radius:4px;font-size:11px;padding:0 4px;margin-left:3px;font-weight:600}
 .ch{background:var(--pri);color:#fff;border-radius:4px;font-size:11px;padding:0 4px;margin-left:3px;font-weight:600}
 .cell{cursor:pointer;min-width:46px;height:40px}.cell:hover{outline:2px solid var(--pri);outline-offset:-2px}
 #bg td:first-child,#bg th:first-child{position:sticky;left:0;z-index:1;background:#fff;text-align:left;font-weight:600}#bg th:first-child{z-index:3;background:#eef2f9}
@@ -121,12 +121,15 @@ a.nl{color:inherit;text-decoration:none;border-bottom:1px dotted #99a}a.nl:hover
 <p>まとめて入力: <select id="sb_u"></select> <span id="sb_w"></span> を <select id="sb_v"></select> <button class="btn" id="sb_go">この月に反映</button></p>
 <div class="wrap"><table id="sp_grid" class="z"></table></div></div>
 <div class="card" data-p="emp"><h2>社員</h2><div class="wrap"><table id="et" class="z"></table></div><p><small>登録氏名・入社日・退職日・みなし残業(h/月)・月給を入れると、出勤簿と集計に反映されます。</small></p></div>
+<div class="card" data-p="sch"><h2>直前出勤・掃除遅刻のルール</h2>
+<p><label><input type="checkbox" id="t_non"> 直前出勤を数える</label>　始業の <input type="number" id="c_pre" min="0" style="width:70px"> 分前より後の出勤　名前 <input type="text" id="t_nn" style="width:140px">　色 <input type="color" id="t_nc">　<label><input type="checkbox" id="t_ncl"> 掃除の日も数える</label></p>
+<p><label><input type="checkbox" id="t_con"> 掃除遅刻を数える</label>　名前 <input type="text" id="t_cn" style="width:140px">　色 <input type="color" id="t_cc">　<small>時刻は下の表の「掃除」で曜日ごとに設定</small></p></div>
 <div class="card" data-p="sch"><h2>会社名</h2><input type="text" id="c_name" style="width:260px"></div>
 <div class="card" data-p="sch"><h2>勤務時間(曜日別)</h2><table id="sch" class="z"></table>
 <p>半休: 午前半休の日の出勤 <input type="time" id="c_hs"> <small>(これを過ぎたら遅刻)</small>　午後半休の日の退勤 <input type="time" id="c_he"> <small>(これより前なら早退)</small></p>
 <p>グループ会社出勤時の始業 <input type="time" id="c_gs"> <small>(出勤簿の行をクリック →「グループ会社出勤」で、その日だけこの始業で遅刻判定)</small></p>
 <p>休憩控除 <input type="number" id="c_brk" style="width:70px">分(6時間以上の勤務)　月平均所定 <input type="number" id="c_hrs" style="width:70px">時間　残業割増 <input type="number" step="0.01" id="c_rate" style="width:70px">倍　休日割増 <input type="number" step="0.01" id="c_hrate" style="width:70px">倍</p><p>事前申請なしで認める残業 <input type="number" id="c_cap" style="width:70px">分/日 <small>(超える分は、日ごとの「残業事前申請」を入れた分だけ認めます)</small></p>
-<p>直前出勤: 始業の <input type="number" id="c_pre" min="0" style="width:70px"> 分前より後の出勤</p><small>始業を過ぎた出勤が遅刻です。掃除の時刻を入れた曜日は「掃除遅刻」、それ以外の日は「直前出勤」を数えます。実働は始業から計算します。</small></div>
+<small>始業を過ぎた出勤が遅刻です。掃除の時刻を入れた曜日は「掃除遅刻」、それ以外の日は「直前出勤」を数えます。実働は始業から計算します。</small></div>
 <div class="card" data-p="hol"><h2>毎週の会社休日</h2><span id="wk"></span><p><small>チェックした曜日は毎週休みです(初期値: 水・日)。</small></p></div>
 <div class="card" data-p="hol"><h2>会社休日(期間)</h2><div id="hl"></div>
 <p>追加: <input type="date" id="h1"> ～ <input type="date" id="h2"> <input type="text" id="h3" placeholder="名称(例: 創立記念日)" style="width:170px"> <button class="btn" onclick="addP('hol','h')">追加</button></p>
@@ -304,7 +307,7 @@ if(!pt&&t==='half'&&hd==='pm'){en2=hE;std2=Math.max(0,tm(hE)-tm(sc[0]))}
 let kn=ok?Math.max(0,b-a-bk):0,sj=0,late=0,early=0,mc=0,mc0=0,ml=0,mlx=0,mmin=0,ex=0,ot=0,hot=0,near=0;
 if(w){if(free){lth2='';en2=''}if(a!=null&&tm(lth2)!=null)late=Math.max(0,a-tm(lth2));if(b!=null&&tm(en2)!=null)early=Math.max(0,tm(en2)-b);
  if(a==null)mc++;if(b==null&&dt<today)mc++;if(r&&r.att>0){if(!r.i1)mc0++;if(!(r.o2||r.o1)&&dt<today)mc0++}if(late&&S.dc[k]){ex=late;late=0}
- {const mS=!e.shift&&!g&&!(t==='half'&&hd==='am')&&(S.cfg.mt||{})[new Date(dt).getDay()],mm=(a!=null&&mS&&tm(mS)!=null)?Math.max(0,a-tm(mS)):0;mmin=mm;const L=tm(lth2),pre=S.cfg.pre??5;if(!(mS&&tm(mS)!=null)&&a!=null&&L!=null&&a<=L&&a>L-pre)near=a-(L-pre);if(S.dcm[k]!==undefined?!!S.dcm[k]:!!S.dc[k])mlx=mm;else if(S.sl[k]&&mm>0){late=Math.max(late,mm)}else ml=mm}
+ {const mS=S.cfg.cleanOn!==false&&!e.shift&&!g&&!(t==='half'&&hd==='am')&&(S.cfg.mt||{})[new Date(dt).getDay()],mm=(a!=null&&mS&&tm(mS)!=null)?Math.max(0,a-tm(mS)):0;mmin=mm;const L=tm(lth2),pre=S.cfg.pre??5;if(S.cfg.nearOn!==false&&(S.cfg.nearClean||!(mS&&tm(mS)!=null))&&a!=null&&L!=null&&a<=L&&a>L-pre)near=a-(L-pre);if(S.dcm[k]!==undefined?!!S.dcm[k]:!!S.dc[k])mlx=mm;else if(S.sl[k]&&mm>0){late=Math.max(late,mm)}else ml=mm}
  if(ok){sj=Math.max(0,b-Math.max(a,tm(st2))-bk);sj=Math.min(sj,std2+Math.max(S.cfg.cap,S.ap[k]||0));ot=Math.max(0,sj-std2)}}
 else if((t==='hol'||t==='rest'||t==='off')&&kn>0)hot=kn;
 const np=t==='abs'&&!o&&dt<today;if(np0)mc0=2;if(np)mc=2
@@ -414,6 +417,7 @@ dl.showModal()}
 function opts(sel,list,all){const v=sel.value;sel.innerHTML=(all?'<option value="">全員</option>':'')+list.map(u=>`<option value="${u}">${nm(u)}</option>`).join('');if(list.includes(v)||(all&&v===''))sel.value=v}
 const BAD=/[<>"'`]/g,SUB={'<':'＜','>':'＞','"':'＂',"'":'’','`':'｀'},fix=x=>x.replace(BAD,c=>SUB[c]);
 function clean(o){for(const k of Object.keys(o)){let v=o[k];if(typeof v==='string')v=o[k]=fix(v);else if(v&&typeof v==='object')clean(v);if(/[<>"'`]/.test(k)){delete o[k];o[fix(k)]=v}}}
+const ruleText=x=>String(x).replace(/直前出勤|掃除遅刻/g,m=>(m==='直前出勤'?S.cfg.nearName:S.cfg.cleanName)||m);
 function render(){
 clean(S);
 LVP={};S.lv.forEach(r=>{if(!r.ok)eachD(r.d0,r.d1,d=>{(LVP[r.u+'|'+d]=LVP[r.u+'|'+d]||[]).push(r)})});
@@ -506,7 +510,7 @@ const COLS=[['','氏名',(u,s,e)=>nm(u)+(e.nopunch?'(打刻不要)':'')],['','�
 function sumHtml(){const gs=[];COLS.forEach(c=>{const l=gs[gs.length-1];if(l&&c[0]&&l.g===c[0])l.n++;else gs.push({g:c[0],n:1})});
 let h='<tr>'+gs.map(x=>`<th colspan=${x.n}>${x.g}</th>`).join('')+'</tr><tr>'+COLS.map(c=>`<th>${c[1]}</th>`).join('')+'</tr>';
 emps().forEach(u=>{const s=sumOf(u),e=S.emps[u];h+=`<tr${e.nopunch?' style="color:#889;background:#f3f3f6"':''}>`+COLS.map((c,i)=>`<td class="${i<2?'l':''}">${i===0?`<a href="#" class=nl onclick="viewU('${u}');return false">${esc(c[2](u,s,e))}</a>`:esc(c[2](u,s,e))}</td>`).join('')+'</tr>'});return h}
-$('#csv').onclick=()=>{FMT=1;const rows=emps().map(u=>{const s=sumOf(u),e=S.emps[u];return COLS.map(c=>c[2](u,s,e))});FMT=0;const t=[COLS.map(c=>(c[0]?c[0]+'_':'')+c[1])].concat(rows).map(r=>r.map(x=>'"'+String(x).replace(/^(?=[=+\-@\t\r])(?!-?[\d.]+$)/,"'").replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='勤怠集計_'+myName()+'_'+ym+'.csv';a.click()};
+$('#csv').onclick=()=>{FMT=1;const rows=emps().map(u=>{const s=sumOf(u),e=S.emps[u];return COLS.map(c=>c[2](u,s,e))});FMT=0;const t=[COLS.map(c=>(c[0]?c[0]+'_':'')+c[1])].concat(rows).map(r=>r.map(x=>'"'+String(x).replace(/^(?=[=+\-@\t\r])(?!-?[\d.]+$)/,"'").replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+ruleText(t)],{type:'text/csv'}));a.download='勤怠集計_'+myName()+'_'+ym+'.csv';a.click()};
 $('#bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='attendance_backup_'+myName()+'.json';a.click()};
 $('#rs').onchange=async e=>{try{const t=JSON.parse(await e.target.files[0].text());if(!confirm('「'+myName()+'」のデータを、このバックアップで置き換えます。よろしいですか？')){e.target.value='';return}S=Object.assign(fresh(),t);norm();RI=null;RN=-1;Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));S.log.forEach(l=>dirty.add(l.dt.slice(0,7)));save();render()}catch(x){alert('読込失敗')}};
 $('#ym').value=ym;
@@ -588,8 +592,8 @@ body.psheet #ps{display:block}
 #ps tr.off td.d{color:#c00000;font-weight:700}
 #ps td.g{background:#d9d9d9}
 #ps td.e{background:#e2efda}
-#ps td.m{background:#a9d08e}
-#ps td.n{background:#ffb066;font-weight:700}
+#ps td.m{background:var(--clean,#ffe08a)}
+#ps td.n{background:var(--near,#ff9f43);font-weight:700}
 #ps .sum{margin-top:2mm;font-size:10pt}
 #ps h3{font-size:11pt;margin:4mm 0 1.5mm}
 #ps table.rp{table-layout:auto;font-size:9pt}
@@ -612,7 +616,7 @@ function sheet(u){
     const off=['hol','rest','off'].includes(i.t)&&!i.hot;
     const lab=i.np?'打刻なし':i.hot>0?'休出':({work:'出勤',half:'半休',abs:'欠勤',pl:'有給',bulk:'有給',hol:'休日',rest:'休み',off:'休み'}[i.t]||'');
     const forgot=(i.ei&&!r.i1)||(i.eo&&!(r.o2||r.o1));
-    const note=[forgot?'打刻忘れ':'',(i.ex||i.mlx)?'遅延証':'',i.near>0?'直前':'',i.cm].filter(Boolean).join(' ');
+    const note=[forgot?'打刻忘れ':'',(i.ex||i.mlx)?'遅延証':'',i.near>0?'直前出勤':'',i.cm].filter(Boolean).join(' ');
     h+=`<tr class="${off?'off':''}"><td class="d">${d}</td><td class="d">${WD[new Date(dt).getDay()]}</td><td class="d">${lab}</td>`
      +`<td class="${i.ml>0?'m':i.near>0?'n':i.ei?'e':''}">${sh?i.i1||'':''}</td><td class="${i.eo?'e':''}">${sh?i.o1||'':''}</td>`
      +`<td>${sh&&i.bk?hm(i.bk):''}</td><td>${sh&&i.kn?hm(i.kn):''}</td>`
@@ -717,7 +721,7 @@ $('#pto').onchange=e=>{c.to=e.target.value;keep();draw()};
 $('#pall').onclick=()=>{c.off=[];keep();draw()};
 $('#pnone').onclick=()=>{c.off=Object.keys(S.emps);keep();draw()};
 const csv=(rows,name)=>{const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/^(?=[=+\-@\t\r])(?!-?[\d.]+$)/,"'").replace(/"/g,'""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(ruleText).map(x=>'"'+String(x).replace(/^(?=[=+\-@\t\r])(?!-?[\d.]+$)/,"'").replace(/"/g,'""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));
   a.download=name+'_'+myName()+'_'+c.from+'_'+c.to+'.csv';a.click()};
 $('#pcsv').onclick=()=>{if(rows.length>1)csv(rows,'期間集計')};
 $('#pcsv2').onclick=()=>{const L=shown();if(L.length)csv([DH,...L.map(line)],'遅刻休み明細')};
@@ -770,6 +774,20 @@ $('#sb_go').onclick=()=>{const u=$('#sb_u').value,v=$('#sb_v').value,w=[...docum
   for(let d=1;d<=dim();d++){const dt=ym+'-'+pad(d);if(w.includes(new Date(dt).getDay()))set(u,dt,v)}save();render()};
 $('#sb_w').innerHTML=WD.split('').map((c,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}">${c}</label>`).join('');
 const base=render;render=function(){base();draw()};
+})();
+</script>
+<script>
+/* ▼ 遅刻ルールの表示設定 ▼ */
+(function(){
+function relabel(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while((n=w.nextNode())){if(n._s!==n.nodeValue)n._o=n.nodeValue;const v=ruleText(n._o);if(v!==n.nodeValue)n.nodeValue=v;n._s=v}}
+const all=()=>['main','#dlg','#ps'].forEach(q=>{const e=$(q);if(e)relabel(e)});
+const F={nearOn:['#t_non','c',true],nearName:['#t_nn','t','直前出勤'],nearColor:['#t_nc','t','#ff9f43'],nearClean:['#t_ncl','c',false],cleanOn:['#t_con','c',true],cleanName:['#t_cn','t','掃除遅刻'],cleanColor:['#t_cc','t','#ffe08a']};
+for(const k in F){const [q,ty]=F[k];$(q).onchange=e=>{S.cfg[k]=ty==='c'?e.target.checked:e.target.value.trim();save();render()}}
+const base=render;render=function(){base();
+  for(const k in F){const [q,ty,d]=F[k],v=S.cfg[k];if(ty==='c')$(q).checked=v??d;else $(q).value=v||d}
+  const st=document.documentElement.style;st.setProperty('--near',S.cfg.nearColor||'#ff9f43');st.setProperty('--clean',S.cfg.cleanColor||'#ffe08a');all()};
+const ed=edit;edit=function(u,dt){ed(u,dt);relabel($('#dlg'))};
+window.addEventListener('beforeprint',all);
 })();
 </script>
 </body></html>
