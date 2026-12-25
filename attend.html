@@ -31,6 +31,7 @@ header.hdr{background:linear-gradient(135deg,#111C4E,#1B2A6B);color:#fff;padding
 .tabbar .mb{background:#fff;color:#1B2A6B;border:1px solid #ccc}
 .mb{background:#202a49;color:#fff;border:1px solid #38446b;border-radius:6px;width:28px;height:28px;cursor:pointer}
 #st2{font-size:12px;color:#7be0b0}
+main[inert],.tabbar[inert]{opacity:.5}
 body.ro [data-t="imp"],body.ro #imp{display:none!important}
 body.locked main,body.locked .tabbar,body.locked .hdr-right{display:none}
 main{max-width:1500px;margin:0 auto;padding:20px}
@@ -189,11 +190,13 @@ function setCo(n){if(n===CO)return;if(window.CL.busy&&CL.busy()){alert('保存�
 const DSCH=[0,1,2,3,4,5,6].map(w=>w===1?['08:45','18:00']:['09:00','18:00']);
 const DC={brk:60,hrs:160,rate:1.25,hrate:1.35,cap:60,gs:'09:30',sch:DSCH,mt:{1:'08:45'},lt:{1:'09:00'},hs:'13:00',he:'12:00'};
 const fresh=()=>({days:{},emps:{},hol:[],bulk:[],wk:[0,3],ov:{},sft:{},ncert:{},gr:{},dc:{},dcm:{},bk:{},src:{},sl:{},pe:{},cm:{},ap:{},ck:{},rq:{},lv:[],plg:{},pla:{},ph:{},log:[],raw:{},cfg:Object.assign({},DC)});let S=fresh();
-let HASC=false;
-function load(){try{const t=localStorage.getItem(K);HASC=!!t;if(t)S=Object.assign(S,JSON.parse(t))}catch(e){}norm()}
+let HASC=false,BASE=null;
+const copy=o=>o===undefined?undefined:JSON.parse(JSON.stringify(o));
+function persist(){try{localStorage.setItem(K,JSON.stringify(S._u?Object.assign({},S,{_base:BASE||undefined}):S))}catch(e){try{localStorage.setItem(K,JSON.stringify(S))}catch(x){}}}
+function load(){try{const t=localStorage.getItem(K);HASC=!!t;if(t){const o=JSON.parse(t),b=o._base;delete o._base;BASE=b||(o._u===0?copy(o):null);S=Object.assign(S,o)}}catch(e){}norm()}
 const dirty=new Set();window.CL={push:null};
 const RO=()=>window.LV==='view';
-function save(){if(RO())return;S._u=1;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}try{if(CL.push)CL.push()}catch(e){console.error(e)}}
+function save(){if(RO())return;S._u=1;persist();try{if(CL.push)CL.push()}catch(e){console.error(e)}}
 const mig=a=>(a||[]).map(x=>typeof x==='string'?{s:x,e:x,n:''}:x);
 function norm(){S.hol=mig(S.hol);S.bulk=mig(S.bulk);{const c0=S.cfg||{},hasLt=c0.lt!==undefined,hasMt=c0.mt!==undefined;S.cfg=Object.assign({},DC,c0);S.cfg.sch=S.cfg.sch.map(a=>a.slice());S.cfg.mt=Object.assign({},hasMt?c0.mt:{});S.cfg.lt=Object.assign({},hasLt?c0.lt:{});
 if(!hasLt){const m1=S.cfg.sch[1][0];if(!hasMt&&m1==='08:45'){S.cfg.mt[1]='08:45';S.cfg.lt[1]='09:00'}else if(hasMt&&S.cfg.mt[1]==='08:45'&&m1==='09:00'){S.cfg.sch[1][0]='08:45';S.cfg.lt[1]='09:00'}}}S.gr=S.gr||{};S.sft=S.sft||{};S.ncert=S.ncert||{};S.dc=S.dc||{};S.dcm=S.dcm||{};S.bk=S.bk||{};S.src=S.src||{};S.sl=S.sl||{};S.pe=S.pe||{};S.cm=S.cm||{};S.ap=S.ap||{};S.ck=S.ck||{};S.rq=S.rq||{};S.lv=S.lv||[];S.plg=S.plg||{};S.pla=S.pla||{};S.ph=S.ph||{};S.log=S.log||[]}
@@ -203,15 +206,23 @@ function viewU(u){$('#bu').value=u;go('book')}
 function stepU(n){const L=emps(),i=L.indexOf($('#bu').value),j=Math.min(L.length-1,Math.max(0,(i<0?0:i)+n));if(L[j]){$('#bu').value=L[j];render()}}
 let HF='all',SP='emp',PLU='',WP={days:1,lv:1,man:1,ph:1,log:1,pl:1,emp:0};
 function unlock(){document.body.classList.remove('locked');document.body.classList.toggle('ro',RO());load();render();go('home')}
-function lockUI(){window.LV='';for(const k in PC)delete PC[k];document.body.classList.remove('ro');document.body.classList.add('locked');try{localStorage.removeItem('ldy_att_v1');localStorage.removeItem('ldy_att_v1_c2')}catch(e){}S=fresh();norm();RI=null;RN=-1;dirty.clear();render()}
-let ym=new Date().toISOString().slice(0,7);
+function lockUI(){window.LV='';for(const k in PC)delete PC[k];document.body.classList.remove('ro');document.body.classList.add('locked');try{localStorage.removeItem('ldy_att_v1');localStorage.removeItem('ldy_att_v1_c2')}catch(e){}S=fresh();BASE=null;HASC=false;norm();RI=null;RN=-1;dirty.clear();render()}
+let ym=new Date(Date.now()+9*36e5).toISOString().slice(0,7);
 const WD='日月火水木金土',pad=n=>String(n).padStart(2,'0'),hh=m=>(m/60).toFixed(2);
 const LB={ham:'午前半休',hpm:'午後半休',w:'出勤扱い',out:'在籍外',work:'出勤',half:'半休',abs:'欠勤',pl:'有給',bulk:'一斉有給',hol:'会社休日',rest:'休み',off:'休み(無給)'};
 const HD=['氏名','部門','社員番号','役職','UserId','日付','シフト','出勤1','結果','退勤1','結果','出勤2','結果','退勤2','結果','承認申請','出勤日数','休日日数','勤務(分)','遅刻回','遅刻(分)','重度遅刻回','重度遅刻(分)','欠勤扱い遅刻日','早退回','早退(分)','出勤漏れ','退勤漏れ','欠勤日','平日残業h','休日残業h','祝日残業h'];
 const hm=m=>Math.floor(m/60)+':'+pad(Math.round(m%60)),dec=m=>(m/60).toFixed(2);let FMT=0;const M=m=>FMT?dec(m):hm(m);
 const nm=u=>(S.emps[u]&&S.emps[u].name)||('ID…'+u.slice(-6));
 const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function lg(u,dt,f,a,b){a=a||'';b=b||'';if(a===b)return;S.log.push({ts:Date.now(),by:window.ME||'',u,n:nm(u),dt,f,a,b});dirty.add(dt.slice(0,7))}
+// 10秒以内に元の値へ戻した編集は、履歴から消す(同じ編集者のみ)
+function undo(u,dt,f,from,to){const v=x=>x==='削除'?'':String(x||''),now=Date.now(),gone=[];let cur=v(from);
+ const item=f==='有給(付与・調整)'; // 同じ日に複数あるので、その項目の「追加」だけを探す
+ for(const l of S.log.filter(l=>l.u===u&&l.dt===dt&&l.f===f&&(!item||(to==='削除'&&!l.a&&l.b===from))).reverse().sort((x,y)=>y.ts-x.ts)){
+  if(l.by!==(window.ME||'')||now-l.ts>10000||v(l.b)!==cur)return false;
+  gone.push(l);cur=v(l.a);
+  if(cur===v(to)){S.log=S.log.filter(x=>!gone.includes(x));dirty.add(dt.slice(0,7));return true}}
+ return false}
+function lg(u,dt,f,a,b){a=a||'';b=b||'';if(a===b||undo(u,dt,f,a,b))return;S.log.push({ts:Date.now(),by:window.ME||'',u,n:nm(u),dt,f,a,b});dirty.add(dt.slice(0,7))}
 const ttl=i=>[i.inFw?'出勤外勤: '+(i.locIn||'場所情報なし'):'',i.outFw?'退勤外勤: '+(i.locOut||'場所情報なし'):'',i.note?'理由: '+i.note:'',i.late?'遅刻'+i.late+'分':'',i.ex?'遅延証'+i.ex+'分':'',i.early?'早退'+i.early+'分':'',i.cm?'コメント: '+i.cm:''].filter(Boolean).join(' ');
 const tm=x=>{const m=/(\d{1,2}):(\d\d)/.exec(x||'');return m?+m[1]*60+ +m[2]:null};
 const today=new Date(Date.now()+9*36e5).toISOString().slice(0,10);
@@ -296,10 +307,10 @@ const sv=e.shift?(S.sft||{})[k]:'',pt=(S.cfg.shifts||[]).find(p=>p.id===sv)||nul
 const i1=pe.i||(r&&r.i1),o1=pe.o||(r&&(r.o2||r.o1));
 if((e.join&&dt<e.join)||(e.leave&&dt>e.leave))t='out';
 else if(e.shift?sv==='off':isHol(dt))t='hol';else if(o&&o!=='w')t=o;else if(inP(S.bulk,dt))t='bulk';else if(lv)t=lv.paid?'pl':'off';
-else if(e.shift){if(i1||o1)t='work';else if(pt&&r&&dt<today)t='abs'}else if(r){if(!S.wk.length&&(r.sh||'').trim()==='休息')t='rest';else if(r.ab>0&&!e.nopunch)t='abs';else if(r.att>0)t='work'}
+else if(e.shift){if(i1||o1)t='work';else if(pt&&r&&dt<today)t='abs'}else if(r){if(!S.wk.length&&(r.sh||'').trim()==='休息')t='rest';else if(r.ab>0&&!e.nopunch&&dt<today)t='abs';else if(r.att>0)t='work'}
 const np0=t==='abs'&&!o&&dt<today;let hd='';if(t==='ham'||t==='hpm'){hd=t==='ham'?'am':'pm';t='half'}
 if((t===''||t==='abs')&&(pe.i||pe.o))t='work';
-const brk=pt?+pt.b:S.cfg.brk,w=(t==='work'||t==='half'),dw=new Date(dt).getDay(),sc=pt?[pt.s,pt.e]:[(S.cfg.lt||{})[dw]||S.cfg.sch[dw][0],S.cfg.sch[dw][1]],free=e.shift&&!pt,st=g&&!pt?S.cfg.gs:sc[0],lth=free?'':g&&!pt?S.cfg.gs:sc[0],en=sc[1],std=Math.max(0,tm(en)-tm(sc[0])-brk),a=tm(i1),b=tm(o1),ok=a!=null&&b!=null&&b>a,bk=ok?(S.bk[k]!==undefined?S.bk[k]:(b-a>=360?brk:0)):0;
+const brk=pt?+pt.b:S.cfg.brk,w=(t==='work'||t==='half'),dw=new Date(dt).getDay(),sc=pt?[pt.s,pt.e]:[(S.cfg.lt||{})[dw]||S.cfg.sch[dw][0],S.cfg.sch[dw][1]],free=e.shift&&!pt,st=g&&!pt?S.cfg.gs:sc[0],lth=free?'':g&&!pt?S.cfg.gs:sc[0],en=sc[1],std=Math.max(0,tm(en)-tm(sc[0])-brk),a=tm(i1),b0=tm(o1),b=b0!=null&&(/次日/.test(o1)||(a!=null&&b0<a&&b0<=300))?b0+1440:b0,ok=a!=null&&b!=null&&b>a,bk=ok?(S.bk[k]!==undefined?S.bk[k]:(b-a>=360?brk:0)):0;
 if(t==='half'&&!hd)hd=(a!=null&&a>=660)?'am':'pm';
 let st2=st,lth2=lth,en2=en,std2=std;const hS=S.cfg.hs||'13:00',hE=S.cfg.he||'12:00';
 if(pt&&t==='half'){const half=Math.round(std/2),hs=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);std2=half;if(hd==='am'){st2=lth2=hs(tm(en)-half)}else en2=hs(tm(sc[0])+half)}
@@ -307,7 +318,7 @@ if(!pt&&t==='half'&&hd==='am'){st2=hS;lth2=hS;std2=Math.max(0,tm(en)-tm(hS))}
 if(!pt&&t==='half'&&hd==='pm'){en2=hE;std2=Math.max(0,tm(hE)-tm(sc[0]))}
 let kn=ok?Math.max(0,b-a-bk):0,sj=0,late=0,early=0,mc=0,mc0=0,ml=0,mlx=0,mmin=0,ex=0,ot=0,hot=0,near=0;
 if(w){if(free){lth2='';en2=''}if(a!=null&&tm(lth2)!=null)late=Math.max(0,a-tm(lth2));if(b!=null&&tm(en2)!=null)early=Math.max(0,tm(en2)-b);
- if(a==null)mc++;if(b==null&&dt<today)mc++;if(r&&r.att>0){if(!r.i1)mc0++;if(!(r.o2||r.o1)&&dt<today)mc0++}if(late&&S.dc[k]){ex=late;late=0}
+ if(a==null&&dt<today)mc++;if(b==null&&dt<today)mc++;if(r&&r.att>0){if(!r.i1)mc0++;if(!(r.o2||r.o1)&&dt<today)mc0++}if(late&&S.dc[k]){ex=late;late=0}
  {const mS=S.cfg.cleanOn!==false&&!e.shift&&!g&&!(t==='half'&&hd==='am')&&(S.cfg.mt||{})[new Date(dt).getDay()],mm=(a!=null&&mS&&tm(mS)!=null)?Math.max(0,a-tm(mS)):0;mmin=mm;const L=tm(lth2),pre=S.cfg.pre??5;if(S.cfg.nearOn!==false&&(S.cfg.nearClean||!(mS&&tm(mS)!=null))&&a!=null&&L!=null&&a<=L&&a>L-pre)near=a-(L-pre);if(S.dcm[k]!==undefined?!!S.dcm[k]:!!S.dc[k])mlx=mm;else if(S.sl[k]&&mm>0){late=Math.max(late,mm)}else ml=mm}
  if(ok){sj=Math.max(0,b-Math.max(a,tm(st2))-bk);sj=Math.min(sj,std2+Math.max(S.cfg.cap,S.ap[k]||0));ot=Math.max(0,sj-std2)}}
 else if((t==='hol'||t==='rest'||t==='off')&&kn>0)hot=kn;
@@ -317,20 +328,21 @@ const pi=rs.find(q=>hq(q)===i1)||null,po=rs.find(q=>hq(q)===o1)||null,rq=r||{};
 const inFw=w&&!pe.i&&(String(rq.q1).includes('外勤')||(pi&&f(pi))),outFw=w&&!pe.o&&((!rq.o2&&String(rq.q2).includes('外勤'))||(po&&f(po)));
 const locIn=pi&&inFw?pi[9]||'':'',locOut=po&&outFw?po[9]||'':'',note=[...new Set([pi,po].filter(q=>q&&f(q)&&q[10]).map(q=>q[10]))].join(' / ');
 let nx=0;if(S.ncert[k]&&near>0){nx=near;near=0}
-return{near,nx,sft:pt||(sv==='off'?{n:''}:null),t,hd:t==='half'?hd:'',lvp:LVP[k]||null,sl:!!S.sl[k],mmin,kn,sj,bk,ot,hot,late,early,ex,ml,mlx,bko:S.bk[k]!==undefined,src:(t==='pl'||t==='bulk'||t==='half')?(S.src[k]||(t==='bulk'?(e.bs||'own'):'own')):'',mc:(w||np)?mc:0,mc0,np,mi:(w&&a==null)||np,mo:(w&&b==null&&dt<today)||np,rq:S.rq[k]||(lv?{st:'yes',d:(lv.sub||lv.ap||'').slice(0,10),at:(lv.sub||'').slice(0,16),r:lv.reason,auto:1,late:lv.late}:null),lv,rqNeed:(['pl','half','off'].includes(t)||(t==='abs'&&!!o&&o!=='w')||early>0),fw:inFw||outFw,inFw,outFw,locIn,locOut,note,g,dc:!!S.dc[k],i1,o1,ei:!!pe.i,eo:!!pe.o,cm:S.cm[k]||'',ap:S.ap[k]||0,ck:!!S.ck[k],r,rs}}
+return{near,nx,sft:pt||(sv==='off'?{n:''}:null),t,hd:t==='half'?hd:'',lvp:LVP[k]||null,sl:!!S.sl[k],mmin,kn,sj,bk,ot,hot,late,early,ex,ml,mlx,bko:S.bk[k]!==undefined,src:(t==='pl'||t==='bulk'||t==='half')?(S.src[k]||(t==='bulk'?(e.bs||'own'):'own')):'',mc:(w||np)?mc:0,mc0,np,mi:(w&&a==null&&dt<today)||np,mo:(w&&b==null&&dt<today)||np,rq:S.rq[k]||(lv?{st:'yes',d:(lv.sub||lv.ap||'').slice(0,10),at:(lv.sub||'').slice(0,16),r:lv.reason,auto:1,late:lv.late}:null),lv,rqNeed:(['pl','half','off'].includes(t)||(t==='abs'&&!!o&&o!=='w')||early>0),fw:inFw||outFw,inFw,outFw,locIn,locOut,note,g,dc:!!S.dc[k],i1,o1,ei:!!pe.i,eo:!!pe.o,cm:S.cm[k]||'',ap:S.ap[k]||0,ck:!!S.ck[k],r,rs}}
 const dim=()=>new Date(+ym.slice(0,4),+ym.slice(5),0).getDate();
 const pun=u=>Object.keys(S.days).some(k=>k.startsWith(u+'|'+ym)&&S.days[k].att>0);
 const rank=u=>S.emps[u].nopunch?2:(pun(u)?0:1);
 const srtE=L=>L.sort((a,b)=>rank(a)-rank(b)||((S.emps[a].dept||'')+a).localeCompare((S.emps[b].dept||'')+b));
-const emps=()=>srtE(Object.keys(S.emps).filter(u=>{const e=S.emps[u];if((e.leave&&e.leave<ym+'-01')||(e.join&&e.join>ym+'-31'))return false;return Object.keys(S.days).some(k=>k.startsWith(u+'|'+ym))||Object.keys(S.ov).some(k=>k.startsWith(u+'|'+ym))}));
+const emps=()=>srtE(Object.keys(S.emps).filter(u=>{const e=S.emps[u];if((e.leave&&e.leave<ym+'-01')||(e.join&&e.join>ym+'-31'))return false;return Object.keys(S.days).some(k=>k.startsWith(u+'|'+ym))||Object.keys(S.ov).some(k=>k.startsWith(u+'|'+ym))||S.lv.some(r=>r.ok&&r.u===u&&r.d0<=ym+'-31'&&r.d1>=ym+'-01')}));
 const tg=i=>{if(i.np)return '<span class="tg ab">打刻なし</span>';const c=i.hot>0?'hw':i.t==='work'||i.t==='half'?'ok':i.t==='hol'?'hol':(i.t==='pl'||i.t==='bulk')?'pl':i.t==='abs'?'ab':'',l=i.hot>0?'休日出勤':(LB[i.t]||'')+(i.t==='half'?(i.hd==='am'?'(午前休み)':'(午後休み)'):'');return l?`<span class="tg ${c}">${l}${i.src==='co'?'(会社付与)':i.src==='none'?'(消化なし)':''}</span>`:''};
 function sumOf(u){const e=S.emps[u],s={sd:0,wd:0,kn:0,sj:0,lc:0,lm:0,dl:0,dlnp:0,ec:0,em:0,ab:0,pl:0,off:0,mc:0,mc0:0,mlc:0,mlm:0,nr:0,fw:0,nc:0,ot:0,hot:0};
-for(let d=1;d<=dim();d++){const i=info(u,ym+'-'+pad(d));if(i.t!=='out'&&i.t!=='hol'&&!(e.shift&&!i.sft))s.sd++;
+let outD=0,outC=0;
+for(let d=1;d<=dim();d++){const dt=ym+'-'+pad(d),i=info(u,dt);if(i.t==='out'){outC++;if(!e.shift&&!isHol(dt))outD++}if(i.t!=='out'&&i.t!=='hol'&&!(e.shift&&!i.sft))s.sd++;
 if(i.t==='work'){s.wd+=1}if(i.t==='half'){s.wd+=.5;s.pl+=.5}if(i.t==='pl'||i.t==='bulk')s.pl+=1;if(i.t==='abs'&&!i.np)s.ab+=1;if(i.t==='off')s.off+=1;
 if(i.t==='work'||i.t==='half'){s.kn+=i.kn;s.sj+=i.sj}
 if(i.late){s.lc++;s.lm+=i.late}if(i.ex||i.mlx||i.nx){s.dl++;if(!(S.ph[u+'|'+ym+'-'+pad(d)]||[]).length)s.dlnp++}if(i.early){s.ec++;s.em+=i.early}s.mc+=i.mc;s.mc0+=i.mc0;if(i.ml>0){s.mlc++;s.mlm+=i.ml}if(i.fw)s.fw++;if(i.near>0)s.nr++;if(i.mc>0||(i.fw&&!i.ck))s.nc++;s.ot+=i.ot;s.hot+=i.hot}
 s.miss=(+e.miss||0)*60;s.ex=Math.max(0,s.ot-s.miss);const hr=e.sal>0?e.sal/S.cfg.hrs:0;
-s.p1=Math.round(hr*S.cfg.rate*s.ex/60);s.p2=Math.round(hr*S.cfg.hrate*s.hot/60);s.ded=s.sd>0?Math.round((e.sal||0)/s.sd*(s.ab+s.off)):0;s.gross=e.sal>0?(+e.sal)+s.p1+s.p2-s.ded:0;return s}
+s.p1=Math.round(hr*S.cfg.rate*s.ex/60);s.p2=Math.round(hr*S.cfg.hrate*s.hot/60);const base=s.sd+outD,sal=+e.sal||0;s.ded=Math.min(sal,(base>0?Math.round(sal/base*(s.ab+s.off+outD)):0)+(e.shift?Math.round(sal*outC/dim()):0));s.gross=e.sal>0?(+e.sal)+s.p1+s.p2-s.ded:0;return s}
 
 const srt=k=>S[k].sort((x,y)=>x.s.localeCompare(y.s));
 function addP(k,p){const a=$('#'+p+'1').value;if(!a)return;S[k].push({s:a,e:$('#'+p+'2').value||a,n:$('#'+p+'3').value});srt(k);save();render()}
@@ -420,13 +432,14 @@ $('#e_s').onclick=()=>{const ni=$('#e_i').value||oI,no=$('#e_o').value||oO,c=$('
   const DL={'':'自動',dc:'遅延証で免除',late:'遅刻として数える'},ps=pm?'dc':(S.sl[k]?'late':''),dv=$('#e_dm')?$('#e_dm').value:ps;if(dv!==ps)lg(u,dt,'掃除遅刻の扱い',DL[ps],DL[dv]);setM(k,dv==='dc');if(dv==='late')S.sl[k]=1;else delete S.sl[k]}
  if($('#e_dn')){const v=$('#e_dn').checked;lg(u,dt,'遅延証(直前出勤)',S.ncert[k]?'あり':'なし',v?'あり':'なし');if(v)S.ncert[k]=1;else delete S.ncert[k]}
  dirty.add(dt.slice(0,7));save();dl.close();render()};
-$('#e_x').onclick=()=>{if(S.pe[k]){lg(u,dt,'時刻修正',(S.pe[k].i||'')+' / '+(S.pe[k].o||''),'取消');delete S.pe[k];save()}dl.close();render()};
+$('#e_x').onclick=()=>{if(S.pe[k]){const p=S.pe[k],left=[p.i&&!undo(u,dt,'出勤時刻',p.i,oI),p.o&&!undo(u,dt,'退勤時刻',p.o,oO)].some(Boolean);if(left)lg(u,dt,'時刻修正',(p.i||'')+' / '+(p.o||''),'取消');delete S.pe[k];save()}dl.close();render()};
 $('#e_q').onclick=()=>dl.close();$('#e_q2').onclick=()=>dl.close();
 if(RO()){dl.querySelectorAll('input,textarea,select,button').forEach(x=>{if(!['e_q','e_q2'].includes(x.id))x.disabled=true});$('#e_s').style.display='none'}
 dl.showModal()}
 
 function opts(sel,list,all){const v=sel.value;sel.innerHTML=(all?'<option value="">全員</option>':'')+list.map(u=>`<option value="${u}">${nm(u)}</option>`).join('');if(list.includes(v)||(all&&v===''))sel.value=v}
 const BAD=/[<>"'`]/g,SUB={'<':'＜','>':'＞','"':'＂',"'":'’','`':'｀'},fix=x=>x.replace(BAD,c=>SUB[c]);
+const fixRow=r=>{clean(r);return r};window.fixRow=fixRow;window.clean=clean;
 function clean(o){for(const k of Object.keys(o)){let v=o[k];if(typeof v==='string')v=o[k]=fix(v);else if(v&&typeof v==='object')clean(v);if(/[<>"'`]/.test(k)){delete o[k];o[fix(k)]=v}}}
 const ruleText=x=>String(x).replace(/直前出勤|掃除遅刻/g,m=>(m==='直前出勤'?S.cfg.nearName:S.cfg.cleanName)||m);
 function render(){
@@ -523,14 +536,20 @@ let h='<tr>'+gs.map(x=>`<th colspan=${x.n}>${x.g}</th>`).join('')+'</tr><tr>'+CO
 emps().forEach(u=>{const s=sumOf(u),e=S.emps[u];h+=`<tr${e.nopunch?' style="color:#889;background:#f3f3f6"':''}>`+COLS.map((c,i)=>`<td class="${i<2?'l':''}">${i===0?`<a href="#" class=nl onclick="viewU('${u}');return false">${esc(c[2](u,s,e))}</a>`:esc(c[2](u,s,e))}</td>`).join('')+'</tr>'});return h}
 $('#csv').onclick=()=>{FMT=1;const rows=emps().map(u=>{const s=sumOf(u),e=S.emps[u];return COLS.map(c=>c[2](u,s,e))});FMT=0;const t=[COLS.map(c=>(c[0]?c[0]+'_':'')+c[1])].concat(rows).map(r=>r.map(x=>'"'+String(x).replace(/^(?=[=+\-@\t\r])(?!-?[\d.]+$)/,"'").replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+ruleText(t)],{type:'text/csv'}));a.download='勤怠集計_'+myName()+'_'+ym+'.csv';a.click()};
 $('#bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='attendance_backup_'+myName()+'.json';a.click()};
-$('#rs').onchange=async e=>{try{const t=JSON.parse(await e.target.files[0].text());if(!confirm('「'+myName()+'」のデータを、このバックアップで置き換えます。よろしいですか？')){e.target.value='';return}S=Object.assign(fresh(),t);norm();RI=null;RN=-1;Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));S.log.forEach(l=>dirty.add(l.dt.slice(0,7)));save();render()}catch(x){alert('読込失敗')}};
+$('#rs').onchange=async e=>{const inp=e.target;try{const t=JSON.parse(await inp.files[0].text());
+ if(!t||typeof t.days!=='object'||typeof t.emps!=='object')throw new Error('出勤簿のバックアップではありません');
+ if(!CL.ready||!CL.prune)throw new Error('クラウドの読込が終わってから実行してください');
+ if(!confirm('「'+myName()+'」のデータを、このバックアップで置き換えます。バックアップにない月のデータはクラウドからも削除されます。よろしいですか？'))return;
+ S=Object.assign(fresh(),t);norm();RI=null;RN=-1;dirty.clear();
+ const keep=new Set([...Object.keys(S.days).map(k=>k.split('|')[1].slice(0,7)),...Object.values(S.raw).map(r=>String(r[7]).slice(0,7)),...S.log.map(l=>l.dt.slice(0,7))]);
+ keep.forEach(m=>dirty.add(m));save();render();await CL.flush(true);await CL.prune(keep);alert('復元しました')}catch(x){alert('復元失敗: '+x.message)}finally{inp.value=''}};
 $('#ym').value=ym;
 render();
 </script>
 <script type="module">
 import {initializeApp} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {getAuth,onAuthStateChanged,signInWithEmailAndPassword,signOut} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
-import {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,getDocs} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+import {getFirestore,doc,getDoc,setDoc,deleteDoc,collection,getDocs,runTransaction} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 const firebaseConfig={apiKey:"AIzaSyDkmtJQhOITvYuB0615DIHc1fd8ju_D3F8",authDomain:"ldy-house.firebaseapp.com",projectId:"ldy-house",storageBucket:"ldy-house.firebasestorage.app",messagingSenderId:"1000570179268",appId:"1:1000570179268:web:47ebb6b077088f39f88391"};
 const app=initializeApp(firebaseConfig),auth=getAuth(app),db=getFirestore(app);
 const stEl=document.getElementById('st2'),clean=o=>JSON.parse(JSON.stringify(o));
@@ -539,37 +558,73 @@ CL.photoPut=(id,o)=>setDoc(doc(db,CN('att_photos'),id),o);
 CL.photoGet=async id=>{const r=await getDoc(doc(db,CN('att_photos'),id));if(!r.exists())throw new Error('写真が見つかりません');return r.data().data};
 CL.photoDel=id=>deleteDoc(doc(db,CN('att_photos'),id));
 let busy=false,gen=0,tm0=null;CL.busy=()=>busy;
-CL.push=()=>{gen++;busy=true;clearTimeout(tm0);stat('保存中…');tm0=setTimeout(doPush,800)};
-async function doPush(){if(!CL.ready){stat('クラウド未読込のため保存していません。再読込してください',true);return}const g=gen;try{
- await setDoc(doc(db,CN('att_meta'),'main'),clean({emps:S.emps,hol:S.hol,bulk:S.bulk,wk:S.wk,gr:S.gr,dc:S.dc,dcm:S.dcm,bk:S.bk,src:S.src,sl:S.sl,pe:S.pe,cm:S.cm,ap:S.ap,ck:S.ck,rq:S.rq,lv:S.lv,plg:S.plg,pla:S.pla,ph:S.ph,ov:S.ov,sft:S.sft,ncert:S.ncert,cfg:Object.assign({},S.cfg,{sch:S.cfg.sch.map(a=>a.join('|'))},S.cfg.pl&&S.cfg.pl.tbl?{pl:Object.assign({},S.cfg.pl,{tbl:S.cfg.pl.tbl.map(a=>a.join('|'))})}:{}),updated:Date.now()}));
- for(const m of [...dirty]){const days={};for(const k in S.days)if(k.split('|')[1].startsWith(m))days[k]=S.days[k];
-  await setDoc(doc(db,CN('att_months'),m),clean({days}));
-  const rows=Object.values(S.raw).filter(r=>String(r[7]).startsWith(m)).map(r=>JSON.stringify(r));
-  await setDoc(doc(db,CN('att_raw'),m),{rows});
-  await setDoc(doc(db,CN('att_log'),m),clean({rows:S.log.filter(l=>l.dt.startsWith(m))}));dirty.delete(m)}
- if(g===gen){busy=false;S._u=0;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
- stat('クラウド保存済み')}catch(e){stat(e.code==='permission-denied'?'権限がありません(保存できません)':'保存エラー: '+e.message,true)}}
+CL.push=()=>{gen++;busy=true;clearTimeout(tm0);stat('保存中…');tm0=setTimeout(queuePush,800)};
+let chain=Promise.resolve(true);
+const queuePush=force=>chain=chain.then(()=>doPush(force));
+const META=['emps','hol','bulk','wk','gr','dc','dcm','bk','src','sl','pe','cm','ap','ck','rq','lv','plg','pla','ph','ov','sft','ncert','cfg'];
+const sig=v=>v===undefined?'':JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.fromEntries(Object.keys(x).sort().map(n=>[n,x[n]])):x);
+const isObj=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+const LISTS=/^(hol|bulk|lv|log|ph\.[^.]*|pla\.[^.]*|cfg\.shifts)$/;
+const byKey=(a,path)=>{const o={},n={};for(const x of a||[]){let k=path==='log'?[x.ts,x.u,x.dt,x.f].join('|'):x&&x.id!==undefined?'id:'+x.id:sig(x);n[k]=(n[k]||0)+1;o[k+'#'+n[k]]=x}return o};
+// b=最後に同期した内容, l=この端末, r=クラウド。この端末で変えた所だけを反映する
+function merge(b,l,r,path){
+ if(sig(l)===sig(b))return copy(r);
+ if(sig(r)===sig(b)||sig(l)===sig(r))return copy(l);
+ if(LISTS.test(path)&&(Array.isArray(l)||Array.isArray(r))){const m=merge(byKey(b,path),byKey(l,path),byKey(r,path),'');return Object.values(m)}
+ if(isObj(l)&&isObj(r)){const o={};for(const k of new Set([...Object.keys(l),...Object.keys(r)])){const v=merge(isObj(b)?b[k]:undefined,l[k],r[k],path?path+'.'+k:k);if(v!==undefined)o[k]=v}return o}
+ return copy(l)}
+const enc=D=>{const o={};META.forEach(k=>o[k]=D[k]);const c=D.cfg;o.cfg=Object.assign({},c,{sch:c.sch.map(a=>a.join('|'))},c.pl&&c.pl.tbl?{pl:Object.assign({},c.pl,{tbl:c.pl.tbl.map(a=>a.join('|'))})}:{});return clean(Object.assign(o,{updated:Date.now()}))};
+// クラウドの内容を、この端末と同じ形にそろえる
+function dec(d){const c=Object.assign({},d.cfg||{});if(c.sch)c.sch=c.sch.map(x=>String(x).split('|'));if(c.pl&&c.pl.tbl)c.pl=Object.assign({},c.pl,{tbl:c.pl.tbl.map(x=>String(x).split('|').map(Number))});
+ const keep=S;S=Object.assign(fresh(),copy(d),{cfg:c});delete S.updated;norm();window.clean(S);const out=S;S=keep;return out}
+const inM=(o,m,f)=>Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>f(k,v).startsWith(m)));
+const dayM=k=>k.split('|')[1],rawM=(k,r)=>String(r[7]);
+const logM=(a,m)=>(a||[]).filter(l=>l.dt.startsWith(m));
+async function doPush(force){if(!CL.ready){stat('クラウド未読込のため保存していません。再読込してください',true);return false}const g=gen;let changed=false;try{
+ const B=BASE||(BASE={});
+ {const ref=doc(db,CN('att_meta'),'main'),sent={};META.forEach(k=>sent[k]=copy(S[k]));let out;
+  await runTransaction(db,async tx=>{const sn=await tx.get(ref);out=sent;if(!force&&sn.exists()){const rm=dec(sn.data());out={};META.forEach(k=>out[k]=merge(B[k],sent[k],rm[k],k))}tx.set(ref,enc(out))});
+  META.forEach(k=>{const v=merge(sent[k],S[k],out[k],k);if(sig(v)!==sig(S[k])){S[k]=v;changed=true}B[k]=copy(out[k])})}
+ for(const m of [...dirty]){dirty.delete(m);try{
+  const sent={days:copy(inM(S.days,m,dayM)),raw:copy(inM(S.raw,m,rawM)),log:copy(logM(S.log,m))};let out;
+  const base={days:inM(B.days,m,dayM),raw:inM(B.raw,m,rawM),log:logM(B.log,m)};
+  const rd=doc(db,CN('att_months'),m),rr=doc(db,CN('att_raw'),m),rl=doc(db,CN('att_log'),m);
+  await runTransaction(db,async tx=>{const [a,b,c]=[await tx.get(rd),await tx.get(rr),await tx.get(rl)];out=sent;
+   if(!force){const raw={};((b.exists()&&b.data().rows)||[]).forEach(j=>{const r=window.fixRow(JSON.parse(j));raw[r.join('|')]=r});
+    const days=(a.exists()&&a.data().days)||{},log=(c.exists()&&c.data().rows)||[];window.clean(days);window.clean(log);
+    out={days:merge(base.days,sent.days,days,'days'),raw:merge(base.raw,sent.raw,raw,'raw'),log:merge(base.log,sent.log,log,'log')}}
+   tx.set(rd,clean({days:out.days}));tx.set(rr,{rows:Object.values(out.raw).map(r=>JSON.stringify(r))});tx.set(rl,clean({rows:out.log}))});
+  const cur={days:inM(S.days,m,dayM),raw:inM(S.raw,m,rawM),log:logM(S.log,m)};
+  for(const k of ['days','raw','log']){const v=merge(sent[k],cur[k],out[k],k);
+   if(sig(v)!==sig(cur[k])){changed=true;if(k==='log')S.log=S.log.filter(l=>!l.dt.startsWith(m)).concat(v);else{Object.keys(cur[k]).forEach(n=>delete S[k][n]);Object.assign(S[k],v)}}
+   if(k==='log')B.log=(B.log||[]).filter(l=>!l.dt.startsWith(m)).concat(copy(out.log));else{const f=k==='days'?dayM:rawM;B[k]=Object.assign(Object.fromEntries(Object.entries(B[k]||{}).filter(([n,v])=>!f(n,v).startsWith(m))),copy(out[k]))}}
+ }catch(x){dirty.add(m);throw x}}
+ if(g===gen){busy=false;S._u=0}persist();
+ if(changed){RI=null;RN=-1;render()}
+ stat('クラウド保存済み');return true}catch(e){stat(e.code==='permission-denied'?'権限がありません(保存できません)':'保存エラー: '+e.message,true);return false}}
+window.addEventListener('online',()=>{if(CL.ready&&busy)queuePush()});
 const mine=async c=>(await getDocs(collection(db,CN(c)))).docs.filter(d=>!d.id.startsWith('c2_'));
 CL.wipeCloud=async o=>{const del=async c=>{for(const d of await mine(c))await deleteDoc(d.ref)};
- if(o.days){await del('att_months');await del('att_raw')}if(o.log)await del('att_log');for(const id of (o.photoIds||[]))await deleteDoc(doc(db,CN('att_photos'),id))};
-CL.flush=async()=>{clearTimeout(tm0);await doPush()};
+ if(o.days){await del('att_months');await del('att_raw')}if(o.log)await del('att_log');for(const id of (o.photoIds||[]))await deleteDoc(doc(db,CN('att_photos'),id));if(BASE){if(o.days){BASE.days={};BASE.raw={}}if(o.log)BASE.log=[]}};
+CL.flush=async force=>{clearTimeout(tm0);if(!await queuePush(force))throw new Error('クラウドに保存できませんでした。画面上部の表示を確認してください')};
+CL.prune=async keep=>{for(const c of ['att_months','att_raw','att_log'])for(const d of await mine(c))if(!keep.has(d.id.replace(/^c2_/,'')))await deleteDoc(d.ref)};
 window.addEventListener('beforeunload',e=>{if(CL.busy&&CL.busy()){e.preventDefault();e.returnValue=''}});
-async function pull(){CL.ready=false;stat('読込中…');try{
+const hold=on=>['main','.tabbar','#dlg'].forEach(q=>document.querySelector(q).toggleAttribute('inert',on));
+async function pull(){CL.ready=false;hold(true);stat('読込中…');try{
  const loc=window.LV!=='view'&&(S._u===1||(S._u===undefined&&HASC));
  const m=await getDoc(doc(db,CN('att_meta'),'main'));
  try{const o=await getDoc(doc(db,CO===2?'att_meta':'att2_meta','main')),n=o.exists()&&(o.data().cfg||{}).coName;if(n)localStorage.setItem('ldy_att_name'+(3-CO),n)}catch(e){}
- if(m.exists()){const d=m.data(),mg=(a,b)=>loc?Object.assign({},a||{},b||{}):(a||{}),c=Object.assign({},d.cfg||{});if(c.sch)c.sch=c.sch.map(x=>String(x).split('|'));if(c.pl&&c.pl.tbl)c.pl=Object.assign({},c.pl,{tbl:c.pl.tbl.map(x=>String(x).split('|').map(Number))});if(c.sch&&c.lt===undefined){if(c.mt===undefined){c.mt={};c.lt={};if(c.sch[1]&&c.sch[1][0]==='08:45'){c.mt[1]='08:45';c.lt[1]='09:00'}}else if(c.mt[1]==='08:45'&&c.sch[1]&&c.sch[1][0]==='09:00'){c.sch[1][0]='08:45';c.lt={1:'09:00'}}else c.lt={}}
-  S.emps=mg(d.emps,S.emps);S.gr=mg(d.gr,S.gr);S.dc=mg(d.dc,S.dc);S.dcm=mg(d.dcm,S.dcm);S.bk=mg(d.bk,S.bk);S.src=mg(d.src,S.src);S.sl=mg(d.sl,S.sl);S.pe=mg(d.pe,S.pe);S.cm=mg(d.cm,S.cm);S.ap=mg(d.ap,S.ap);S.ck=mg(d.ck,S.ck);S.rq=mg(d.rq,S.rq);S.plg=mg(d.plg,S.plg);S.pla=mg(d.pla,S.pla);S.lv=loc?[...new Map([...(d.lv||[]),...S.lv].map(r=>[r.id,r])).values()]:(d.lv||[]);S.ph=mg(d.ph,S.ph);S.ov=mg(d.ov,S.ov);S.sft=mg(d.sft,S.sft);S.ncert=mg(d.ncert,S.ncert);
-  if(!(loc&&S.hol.length))S.hol=mig(d.hol);if(!(loc&&S.bulk.length))S.bulk=mig(d.bulk);if(!loc&&d.wk)S.wk=d.wk;
-  S.cfg=loc?Object.assign({},DC,c,S.cfg):Object.assign(S.cfg,c);
-  const cd={};(await mine('att_months')).forEach(x=>Object.assign(cd,x.data().days||{}));S.days=loc?Object.assign({},cd,S.days):Object.assign(S.days,cd);
-  (await mine('att_raw')).forEach(x=>(x.data().rows||[]).forEach(j=>{const r=JSON.parse(j);S.raw[r.join('|')]=r}));
-  const seen=new Set(S.log.map(l=>l.ts+l.u+l.dt+l.f));(await mine('att_log')).forEach(x=>(x.data().rows||[]).forEach(l=>{const q=l.ts+l.u+l.dt+l.f;if(!seen.has(q)){seen.add(q);S.log.push(l)}}));
-  CL.ready=true;
-  if(loc){Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));CL.push()}
-  else{S._u=0;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}stat('クラウド読込済み')}}
+ if(m.exists()){const R=dec(m.data());
+  (await mine('att_months')).forEach(x=>{const d=x.data().days||{};window.clean(d);Object.assign(R.days,d)});
+  (await mine('att_raw')).forEach(x=>(x.data().rows||[]).forEach(j=>{const r=window.fixRow(JSON.parse(j));R.raw[r.join('|')]=r}));
+  (await mine('att_log')).forEach(x=>{const l=x.data().rows||[];window.clean(l);R.log.push(...l)});
+  if(loc){const B=BASE||{};[...META,'days','raw','log'].forEach(k=>{const v=merge(B[k],S[k],R[k],k);if(v!==undefined)S[k]=v})}
+  else{S=copy(R);S._u=0}
+  BASE=copy(R);RI=null;RN=-1;CL.ready=true;
+  if(loc){[S,BASE].forEach(D=>{Object.keys(D.days).forEach(k=>dirty.add(dayM(k).slice(0,7)));Object.values(D.raw).forEach(r=>dirty.add(String(r[7]).slice(0,7)));D.log.forEach(l=>dirty.add(l.dt.slice(0,7)))});CL.push()}
+  else{persist();stat('クラウド読込済み')}}
  else if(window.LV!=='view'){CL.ready=true;Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));CL.push()}
- render()}catch(e){stat(e.code==='permission-denied'?'権限がありません(管理者のみ閲覧できます)':'読込エラー: '+e.message,true)}}
+ render()}catch(e){stat(e.code==='permission-denied'?'権限がありません(管理者のみ閲覧できます)':'読込エラー: '+e.message,true)}finally{hold(false)}}
 onAuthStateChanged(auth,async u=>{window.ME=u?u.email:'';document.getElementById('user-email').textContent=u?u.email:'';
  if(!u){document.getElementById('login').style.display='flex';lockUI();stat('未ログイン');return}
  let lv='',d={};try{const r=await getDoc(doc(db,'user_roles',u.email));if(r.exists())d=r.data()}catch(e){}
@@ -795,8 +850,8 @@ function relabel(root){const w=document.createTreeWalker(root,NodeFilter.SHOW_TE
 const all=()=>['main','#dlg','#ps'].forEach(q=>{const e=$(q);if(e)relabel(e)});
 const F={lateColor:['#t_lc','t','#ff6b6b'],lateFg:['#t_lf','t','#3d1400'],nearFg:['#t_nf','t','#3d1f00'],cleanFg:['#t_cf','t','#7a4300'],nearOn:['#t_non','c',true],nearName:['#t_nn','t','直前出勤'],nearColor:['#t_nc','t','#ff9f43'],nearClean:['#t_ncl','c',false],cleanOn:['#t_con','c',true],cleanName:['#t_cn','t','掃除遅刻'],cleanColor:['#t_cc','t','#ffe08a']};
 for(const k in F){const [q,ty]=F[k];$(q).onchange=e=>{S.cfg[k]=ty==='c'?e.target.checked:e.target.value.trim();save();render()}}
-function legend(){const c=S.cfg,sw=(col,x)=>`<span><i class="sw" style="background:${col}"></i>${x}</span>`,chip=(k,x)=>`<span><span class="${k}">09:00</span> ${x}</span>`;
-  const h=[chip('mt-lt','遅刻'),c.nearOn!==false?chip('mt-near','直前出勤（始業'+(c.pre??5)+'分前より後）'):'',c.cleanOn!==false?chip('mt-late','掃除遅刻'):'',
+function legend(){const c=S.cfg,sw=(col,x)=>`<span><i class="sw" style="background:${col}"></i>${x}</span>`,chip=(k,x,t)=>`<span><span class="${k}"${t?` title="${t}"`:''}>${x}</span></span>`;
+  const h=[chip('mt-lt','遅刻'),c.nearOn!==false?chip('mt-near','直前出勤','始業'+(c.pre??5)+'分前より後の出勤'):'',c.cleanOn!==false?chip('mt-late','掃除遅刻'):'',
    '<span><b class="dly">遅延証</b> 免除</span>',sw('var(--fw)','外勤打刻'),sw('#fff0f1','会社休日'),sw('#e4f6ea','有給'),sw('#ffc9c9','欠勤'),'<span class="c-late">赤字=遅刻・早退・打刻漏れ</span>'];
   const g=$('#grid .lgd'),b=$('#book .lgd');
   if(g)g.innerHTML=[...h,'<span><b class="chk">!</b> 要チェック</span>','<span>有=有給　欠=欠勤　漏=打刻なし　半=半休　休出=休日出勤</span>',`<span>${ic('cm')} コメント　${ic('ed')} 修正</span>`].join('');
