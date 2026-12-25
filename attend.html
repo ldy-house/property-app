@@ -298,8 +298,9 @@ if((t===''||t==='abs')&&(pe.i||pe.o))t='work';
 const brk=pt?+pt.b:S.cfg.brk,w=(t==='work'||t==='half'),sc=pt?[pt.s,pt.e]:S.cfg.sch[new Date(dt).getDay()],free=e.shift&&!pt,st=g&&!pt?S.cfg.gs:sc[0],lth=free?'':pt?pt.s:g?S.cfg.gs:((S.cfg.lt||{})[new Date(dt).getDay()]||sc[0]),en=sc[1],std=Math.max(0,tm(en)-tm(sc[0])-brk),a=tm(i1),b=tm(o1),ok=a!=null&&b!=null&&b>a,bk=ok?(S.bk[k]!==undefined?S.bk[k]:(b-a>=360?brk:0)):0;
 if(t==='half'&&!hd)hd=(a!=null&&a>=660)?'am':'pm';
 let st2=st,lth2=lth,en2=en,std2=std;const hS=S.cfg.hs||'13:00',hE=S.cfg.he||'12:00';
-if(t==='half'&&hd==='am'){st2=hS;lth2=hS;std2=Math.max(0,tm(en)-tm(hS))}
-if(t==='half'&&hd==='pm'){en2=hE;std2=Math.max(0,tm(hE)-tm(sc[0]))}
+if(pt&&t==='half'){const half=Math.round(std/2),hs=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);std2=half;if(hd==='am'){st2=lth2=hs(tm(en)-half)}else en2=hs(tm(sc[0])+half)}
+if(!pt&&t==='half'&&hd==='am'){st2=hS;lth2=hS;std2=Math.max(0,tm(en)-tm(hS))}
+if(!pt&&t==='half'&&hd==='pm'){en2=hE;std2=Math.max(0,tm(hE)-tm(sc[0]))}
 let kn=ok?Math.max(0,b-a-bk):0,sj=0,late=0,early=0,mc=0,mc0=0,ml=0,mlx=0,mmin=0,ex=0,ot=0,hot=0;
 if(w){if(free){lth2='';en2=''}if(a!=null&&tm(lth2)!=null)late=Math.max(0,a-tm(lth2));if(b!=null&&tm(en2)!=null)early=Math.max(0,tm(en2)-b);
  if(a==null)mc++;if(b==null&&dt<today)mc++;if(r&&r.att>0){if(!r.i1)mc0++;if(!(r.o2||r.o1)&&dt<today)mc0++}if(late&&S.dc[k]){ex=late;late=0}
@@ -504,7 +505,7 @@ let h='<tr>'+gs.map(x=>`<th colspan=${x.n}>${x.g}</th>`).join('')+'</tr><tr>'+CO
 emps().forEach(u=>{const s=sumOf(u),e=S.emps[u];h+=`<tr${e.nopunch?' style="color:#889;background:#f3f3f6"':''}>`+COLS.map((c,i)=>`<td class="${i<2?'l':''}">${i===0?`<a href="#" class=nl onclick="viewU('${u}');return false">${esc(c[2](u,s,e))}</a>`:esc(c[2](u,s,e))}</td>`).join('')+'</tr>'});return h}
 $('#csv').onclick=()=>{FMT=1;const rows=emps().map(u=>{const s=sumOf(u),e=S.emps[u];return COLS.map(c=>c[2](u,s,e))});FMT=0;const t=[COLS.map(c=>(c[0]?c[0]+'_':'')+c[1])].concat(rows).map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='勤怠集計_'+myName()+'_'+ym+'.csv';a.click()};
 $('#bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='attendance_backup_'+myName()+'.json';a.click()};
-$('#rs').onchange=async e=>{try{S=JSON.parse(await e.target.files[0].text());save();render()}catch(x){alert('読込失敗')}};
+$('#rs').onchange=async e=>{try{const t=JSON.parse(await e.target.files[0].text());if(!confirm('「'+myName()+'」のデータを、このバックアップで置き換えます。よろしいですか？')){e.target.value='';return}S=Object.assign(fresh(),t);norm();RI=null;RN=-1;Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));S.log.forEach(l=>dirty.add(l.dt.slice(0,7)));save();render()}catch(x){alert('読込失敗')}};
 $('#ym').value=ym;
 render();
 </script>
@@ -669,7 +670,7 @@ let c={from:today.slice(0,8)+'01',to:today,items:IT.filter(x=>x[4]).map(x=>x[0])
 try{Object.assign(c,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}};
 let rows=[],det=[],DF='すべて';
-const KD=['すべて','遅刻','早退','欠勤','有給・半休','無給休暇'];
+const KD=['すべて','遅刻','早退','欠勤','打刻なし','有給・半休','無給休暇'];
 const chk=(a,v,l,on)=>`<label style="display:inline-block;margin:3px 14px 3px 0;white-space:nowrap"><input type="checkbox" data-${a}="${v}"${on?' checked':''}> ${l}</label>`;
 const DH=['日付','氏名','区分','時間・日数','出勤','退勤','申請','理由・コメント'];
 const shown=()=>det.filter(x=>DF==='すべて'||x.k===DF);
@@ -688,7 +689,7 @@ function draw(){
   us.forEach(u=>{const v=its.map(()=>0),d=its.map(()=>[]);let dt=c.from,n=0;
     while(dt<=c.to&&n++<750){const i=info(u,dt);if(i.t!=='out'){const add=(k,t,x)=>det.push({k,t,x,u,dt,i});
       if(i.late)add('遅刻','遅刻',hm(i.late));if(i.ex)add('遅刻','遅刻(遅延証)',hm(i.ex));if(i.early)add('早退','早退',hm(i.early));
-      if(i.t==='abs')add('欠勤',i.np?'打刻なし':'欠勤','');if(i.t==='pl'||i.t==='bulk')add('有給・半休',i.t==='bulk'?'一斉有給':'有給','1日');
+      if(i.t==='abs')add(i.np?'打刻なし':'欠勤',i.np?'打刻なし':'欠勤','');if(i.t==='pl'||i.t==='bulk')add('有給・半休',i.t==='bulk'?'一斉有給':'有給','1日');
       if(i.t==='half')add('有給・半休',i.hd==='am'?'午前半休':'午後半休','0.5日');if(i.t==='off')add('無給休暇','無給休暇','1日')}
       its.forEach((x,j)=>{const q=x[2](i)||0;if(q){v[j]+=q;d[j].push(dt.slice(5).replace('-','/'))}});
       dt=new Date(Date.parse(dt+'T00:00:00Z')+864e5).toISOString().slice(0,10)}
