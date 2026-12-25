@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>出勤簿 | LDY</title>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
 <style>
 :root{--bg:#f3f5f9;--card:#fff;--ink:#1b2333;--mute:#6b7487;--line:#e3e7ef;--pri:#3b6cf6;--navy:#141c33;--ok:#17a165;--warn:#e08a00;--bad:#e5484d;--fw:#dbe8ff}
 *{box-sizing:border-box}
@@ -412,7 +412,10 @@ if(RO()){dl.querySelectorAll('input,textarea,select,button').forEach(x=>{if(!['e
 dl.showModal()}
 
 function opts(sel,list,all){const v=sel.value;sel.innerHTML=(all?'<option value="">全員</option>':'')+list.map(u=>`<option value="${u}">${nm(u)}</option>`).join('');if(list.includes(v)||(all&&v===''))sel.value=v}
+const BAD=/[<>"'`]/g,SUB={'<':'＜','>':'＞','"':'＂',"'":'’','`':'｀'},fix=x=>x.replace(BAD,c=>SUB[c]);
+function clean(o){for(const k of Object.keys(o)){let v=o[k];if(typeof v==='string')v=o[k]=fix(v);else if(v&&typeof v==='object')clean(v);if(/[<>"'`]/.test(k)){delete o[k];o[fix(k)]=v}}}
 function render(){
+clean(S);
 LVP={};S.lv.forEach(r=>{if(!r.ok)eachD(r.d0,r.d1,d=>{(LVP[r.u+'|'+d]=LVP[r.u+'|'+d]||[]).push(r)})});
 LVI={};S.lv.forEach(r=>{if(!r.ok)return;eachD(r.d0,r.d1,d=>{const k=r.u+'|'+d;if(!LVI[k]||(r.paid&&!LVI[k].paid))LVI[k]=r})});
 LI={};S.log.forEach(l=>{(LI[l.u+'|'+l.dt]=LI[l.u+'|'+l.dt]||[]).push(l)});
@@ -503,7 +506,7 @@ const COLS=[['','氏名',(u,s,e)=>nm(u)+(e.nopunch?'(打刻不要)':'')],['','�
 function sumHtml(){const gs=[];COLS.forEach(c=>{const l=gs[gs.length-1];if(l&&c[0]&&l.g===c[0])l.n++;else gs.push({g:c[0],n:1})});
 let h='<tr>'+gs.map(x=>`<th colspan=${x.n}>${x.g}</th>`).join('')+'</tr><tr>'+COLS.map(c=>`<th>${c[1]}</th>`).join('')+'</tr>';
 emps().forEach(u=>{const s=sumOf(u),e=S.emps[u];h+=`<tr${e.nopunch?' style="color:#889;background:#f3f3f6"':''}>`+COLS.map((c,i)=>`<td class="${i<2?'l':''}">${i===0?`<a href="#" class=nl onclick="viewU('${u}');return false">${esc(c[2](u,s,e))}</a>`:esc(c[2](u,s,e))}</td>`).join('')+'</tr>'});return h}
-$('#csv').onclick=()=>{FMT=1;const rows=emps().map(u=>{const s=sumOf(u),e=S.emps[u];return COLS.map(c=>c[2](u,s,e))});FMT=0;const t=[COLS.map(c=>(c[0]?c[0]+'_':'')+c[1])].concat(rows).map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='勤怠集計_'+myName()+'_'+ym+'.csv';a.click()};
+$('#csv').onclick=()=>{FMT=1;const rows=emps().map(u=>{const s=sumOf(u),e=S.emps[u];return COLS.map(c=>c[2](u,s,e))});FMT=0;const t=[COLS.map(c=>(c[0]?c[0]+'_':'')+c[1])].concat(rows).map(r=>r.map(x=>'"'+String(x).replace(/^(?=[=+\-@\t\r])(?!-?[\d.]+$)/,"'").replace(/"/g,'""')+'"').join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+t],{type:'text/csv'}));a.download='勤怠集計_'+myName()+'_'+ym+'.csv';a.click()};
 $('#bk').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='attendance_backup_'+myName()+'.json';a.click()};
 $('#rs').onchange=async e=>{try{const t=JSON.parse(await e.target.files[0].text());if(!confirm('「'+myName()+'」のデータを、このバックアップで置き換えます。よろしいですか？')){e.target.value='';return}S=Object.assign(fresh(),t);norm();RI=null;RN=-1;Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));S.log.forEach(l=>dirty.add(l.dt.slice(0,7)));save();render()}catch(x){alert('読込失敗')}};
 $('#ym').value=ym;
@@ -522,7 +525,7 @@ CL.photoGet=async id=>{const r=await getDoc(doc(db,CN('att_photos'),id));if(!r.e
 CL.photoDel=id=>deleteDoc(doc(db,CN('att_photos'),id));
 let busy=false,gen=0,tm0=null;CL.busy=()=>busy;
 CL.push=()=>{gen++;busy=true;clearTimeout(tm0);stat('保存中…');tm0=setTimeout(doPush,800)};
-async function doPush(){const g=gen;try{
+async function doPush(){if(!CL.ready){stat('クラウド未読込のため保存していません。再読込してください',true);return}const g=gen;try{
  await setDoc(doc(db,CN('att_meta'),'main'),clean({emps:S.emps,hol:S.hol,bulk:S.bulk,wk:S.wk,gr:S.gr,dc:S.dc,dcm:S.dcm,bk:S.bk,src:S.src,sl:S.sl,pe:S.pe,cm:S.cm,ap:S.ap,ck:S.ck,rq:S.rq,lv:S.lv,plg:S.plg,pla:S.pla,ph:S.ph,ov:S.ov,sft:S.sft,cfg:Object.assign({},S.cfg,{sch:S.cfg.sch.map(a=>a.join('|'))}),updated:Date.now()}));
  for(const m of [...dirty]){const days={};for(const k in S.days)if(k.split('|')[1].startsWith(m))days[k]=S.days[k];
   await setDoc(doc(db,CN('att_months'),m),clean({days}));
@@ -535,7 +538,8 @@ const mine=async c=>(await getDocs(collection(db,CN(c)))).docs.filter(d=>!d.id.s
 CL.wipeCloud=async o=>{const del=async c=>{for(const d of await mine(c))await deleteDoc(d.ref)};
  if(o.days){await del('att_months');await del('att_raw')}if(o.log)await del('att_log');for(const id of (o.photoIds||[]))await deleteDoc(doc(db,CN('att_photos'),id))};
 CL.flush=async()=>{clearTimeout(tm0);await doPush()};
-async function pull(){stat('読込中…');try{
+window.addEventListener('beforeunload',e=>{if(CL.busy&&CL.busy()){e.preventDefault();e.returnValue=''}});
+async function pull(){CL.ready=false;stat('読込中…');try{
  const loc=window.LV!=='view'&&(S._u===1||(S._u===undefined&&HASC));
  const m=await getDoc(doc(db,CN('att_meta'),'main'));
  try{const o=await getDoc(doc(db,CO===2?'att_meta':'att2_meta','main')),n=o.exists()&&(o.data().cfg||{}).coName;if(n)localStorage.setItem('ldy_att_name'+(3-CO),n)}catch(e){}
@@ -546,9 +550,10 @@ async function pull(){stat('読込中…');try{
   const cd={};(await mine('att_months')).forEach(x=>Object.assign(cd,x.data().days||{}));S.days=loc?Object.assign({},cd,S.days):Object.assign(S.days,cd);
   (await mine('att_raw')).forEach(x=>(x.data().rows||[]).forEach(j=>{const r=JSON.parse(j);S.raw[r.join('|')]=r}));
   const seen=new Set(S.log.map(l=>l.ts+l.u+l.dt+l.f));(await mine('att_log')).forEach(x=>(x.data().rows||[]).forEach(l=>{const q=l.ts+l.u+l.dt+l.f;if(!seen.has(q)){seen.add(q);S.log.push(l)}}));
+  CL.ready=true;
   if(loc){Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));CL.push()}
   else{S._u=0;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}stat('クラウド読込済み')}}
- else if(window.LV!=='view'){Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));CL.push()}
+ else if(window.LV!=='view'){CL.ready=true;Object.keys(S.days).forEach(k=>dirty.add(k.split('|')[1].slice(0,7)));CL.push()}
  render()}catch(e){stat(e.code==='permission-denied'?'権限がありません(管理者のみ閲覧できます)':'読込エラー: '+e.message,true)}}
 onAuthStateChanged(auth,async u=>{window.ME=u?u.email:'';document.getElementById('user-email').textContent=u?u.email:'';
  if(!u){document.getElementById('login').style.display='flex';lockUI();stat('未ログイン');return}
@@ -710,7 +715,7 @@ $('#pto').onchange=e=>{c.to=e.target.value;keep();draw()};
 $('#pall').onclick=()=>{c.off=[];keep();draw()};
 $('#pnone').onclick=()=>{c.off=Object.keys(S.emps);keep();draw()};
 const csv=(rows,name)=>{const a=document.createElement('a');
-  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(x=>'"'+String(x).replace(/^(?=[=+\-@\t\r])(?!-?[\d.]+$)/,"'").replace(/"/g,'""')+'"').join(',')).join('\r\n')],{type:'text/csv'}));
   a.download=name+'_'+myName()+'_'+c.from+'_'+c.to+'.csv';a.click()};
 $('#pcsv').onclick=()=>{if(rows.length>1)csv(rows,'期間集計')};
 $('#pcsv2').onclick=()=>{const L=shown();if(L.length)csv([DH,...L.map(line)],'遅刻休み明細')};
