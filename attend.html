@@ -106,7 +106,17 @@ a.nl{color:inherit;text-decoration:none;border-bottom:1px dotted #99a}a.nl:hover
 <div class="card"><h2>バックアップ</h2><button class="btn g" id="bk">JSON書き出し</button> <input type="file" id="rs" accept=".json"><p><small>データはFirestore(att_meta / att_months / att_raw / att_log)に自動保存され、ブラウザにもキャッシュします。</small></p></div></section>
 
 <section class="tab" id="emp"><div class="ph"><h1>設定</h1><p>社員、勤務時間、休日、一斉有給を設定します。社員は、打刻がある人が上、打刻不要の人は最後に並びます。</p></div>
-<div class="pills" id="sp"><button class="btn g on" data-p="emp">社員</button><button class="btn g" data-p="sch">勤務時間</button><button class="btn g" data-p="hol">休日</button><button class="btn g" data-p="bulk">一斉有給</button><button class="btn g" data-p="dat">データ管理</button></div>
+<div class="pills" id="sp"><button class="btn g on" data-p="emp">社員</button><button class="btn g" data-p="sch">勤務時間</button><button class="btn g" data-p="hol">休日</button><button class="btn g" data-p="bulk">一斉有給</button><button class="btn g" data-p="pl">有給ルール</button><button class="btn g" data-p="sft">シフト</button><button class="btn g" data-p="dat">データ管理</button></div>
+<div class="card" data-p="pl"><h2>有給の付与ルール</h2>
+<p>最初の付与: 入社の <input type="number" id="r_first" style="width:60px"> ヶ月後　その後: <input type="number" id="r_every" style="width:60px"> ヶ月ごと　有効期限: <input type="number" id="r_exp" style="width:60px"> ヶ月</p>
+<p>付与日数（1回目から順にカンマ区切り。最後の数がその後も続きます）<br><input type="text" id="r_days" style="width:320px"></p>
+<p>2回目以降の付与日を全員そろえる場合（例: 04-01。空欄=入社日が基準） <input type="text" id="r_fix" style="width:80px" placeholder="MM-DD"></p>
+<p class="c-late" id="r_warn"></p><small>社員ごとに日数を変えるときは、「有給管理」で社員を開き、付与日数を直接変更します。ルールを変えると過去の分も計算し直します。</small></div>
+<div class="card" data-p="sft"><h2>シフトの種類</h2><table id="sp_list" class="z"></table><p><button class="btn g" id="sp_add">＋ シフトを追加</button></p>
+<h2>シフト制の人</h2><div id="sp_who"></div></div>
+<div class="card" data-p="sft"><h2>シフト表</h2><p><small>上の月選択の月を表示します。</small></p>
+<p>まとめて入力: <select id="sb_u"></select> <span id="sb_w"></span> を <select id="sb_v"></select> <button class="btn" id="sb_go">この月に反映</button></p>
+<div class="wrap"><table id="sp_grid" class="z"></table></div></div>
 <div class="card" data-p="emp"><h2>社員</h2><div class="wrap"><table id="et" class="z"></table></div><p><small>登録氏名・入社日・退職日・みなし残業(h/月)・月給を入れると、出勤簿と集計に反映されます。</small></p></div>
 <div class="card" data-p="sch"><h2>会社名</h2><input type="text" id="c_name" style="width:260px"></div>
 <div class="card" data-p="sch"><h2>勤務時間(曜日別)</h2><table id="sch" class="z"></table>
@@ -171,7 +181,7 @@ function coBar(){try{if(S.cfg.coName)localStorage.setItem('ldy_att_name'+CO,S.cf
 function setCo(n){if(n===CO)return;if(window.CL.busy&&CL.busy()){alert('保存中です。「クラウド保存済み」になってから切り替えてください');return}try{localStorage.setItem('ldy_att_co',n)}catch(e){alert('切り替えできません');return}location.reload()}
 const DSCH=[0,1,2,3,4,5,6].map(w=>w===1?['08:45','18:00']:['09:00','18:00']);
 const DC={brk:60,hrs:160,rate:1.25,hrate:1.35,cap:60,gs:'09:30',sch:DSCH,mt:{1:'08:45'},lt:{1:'09:00'},hs:'13:00',he:'12:00'};
-const fresh=()=>({days:{},emps:{},hol:[],bulk:[],wk:[0,3],ov:{},gr:{},dc:{},dcm:{},bk:{},src:{},sl:{},pe:{},cm:{},ap:{},ck:{},rq:{},lv:[],plg:{},pla:{},ph:{},log:[],raw:{},cfg:Object.assign({},DC)});let S=fresh();
+const fresh=()=>({days:{},emps:{},hol:[],bulk:[],wk:[0,3],ov:{},sft:{},gr:{},dc:{},dcm:{},bk:{},src:{},sl:{},pe:{},cm:{},ap:{},ck:{},rq:{},lv:[],plg:{},pla:{},ph:{},log:[],raw:{},cfg:Object.assign({},DC)});let S=fresh();
 let HASC=false;
 function load(){try{const t=localStorage.getItem(K);HASC=!!t;if(t)S=Object.assign(S,JSON.parse(t))}catch(e){}norm()}
 const dirty=new Set();window.CL={push:null};
@@ -179,7 +189,7 @@ const RO=()=>window.LV==='view';
 function save(){if(RO())return;S._u=1;try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}try{if(CL.push)CL.push()}catch(e){console.error(e)}}
 const mig=a=>(a||[]).map(x=>typeof x==='string'?{s:x,e:x,n:''}:x);
 function norm(){S.hol=mig(S.hol);S.bulk=mig(S.bulk);{const c0=S.cfg||{},hasLt=c0.lt!==undefined,hasMt=c0.mt!==undefined;S.cfg=Object.assign({},DC,c0);S.cfg.sch=S.cfg.sch.map(a=>a.slice());S.cfg.mt=Object.assign({},hasMt?c0.mt:{});S.cfg.lt=Object.assign({},hasLt?c0.lt:{});
-if(!hasLt){const m1=S.cfg.sch[1][0];if(!hasMt&&m1==='08:45'){S.cfg.mt[1]='08:45';S.cfg.lt[1]='09:00'}else if(hasMt&&S.cfg.mt[1]==='08:45'&&m1==='09:00'){S.cfg.sch[1][0]='08:45';S.cfg.lt[1]='09:00'}}}S.gr=S.gr||{};S.dc=S.dc||{};S.dcm=S.dcm||{};S.bk=S.bk||{};S.src=S.src||{};S.sl=S.sl||{};S.pe=S.pe||{};S.cm=S.cm||{};S.ap=S.ap||{};S.ck=S.ck||{};S.rq=S.rq||{};S.lv=S.lv||[];S.plg=S.plg||{};S.pla=S.pla||{};S.ph=S.ph||{};S.log=S.log||[]}
+if(!hasLt){const m1=S.cfg.sch[1][0];if(!hasMt&&m1==='08:45'){S.cfg.mt[1]='08:45';S.cfg.lt[1]='09:00'}else if(hasMt&&S.cfg.mt[1]==='08:45'&&m1==='09:00'){S.cfg.sch[1][0]='08:45';S.cfg.lt[1]='09:00'}}}S.gr=S.gr||{};S.sft=S.sft||{};S.dc=S.dc||{};S.dcm=S.dcm||{};S.bk=S.bk||{};S.src=S.src||{};S.sl=S.sl||{};S.pe=S.pe||{};S.cm=S.cm||{};S.ap=S.ap||{};S.ck=S.ck||{};S.rq=S.rq||{};S.lv=S.lv||[];S.plg=S.plg||{};S.pla=S.pla||{};S.ph=S.ph||{};S.log=S.log||[]}
 norm();
 function go(t){const b=document.querySelector('#nav [data-t="'+t+'"]');if(b)b.click()}
 function viewU(u){$('#bu').value=u;go('book')}
@@ -232,8 +242,10 @@ $('#lfile').onchange=async e=>{if(!confirm('「'+myName()+'」に取り込みま
 save();render();$('#llog').innerHTML=out.map(esc).join('<br>')+'<br><a href="#" onclick="go(\'plv\');return false" style="color:var(--pri);font-weight:600">→ 有給管理を見る</a>'};
 const tenure=j=>{if(!j)return '—';const [jy,jm,jd]=j.split('-').map(Number),[ty,tm2,td]=today.split('-').map(Number),m=(ty-jy)*12+(tm2-jm)-(td<jd?1:0);return m<0?'入社前':Math.floor(m/12)+'年'+(m%12)+'ヶ月'};
 const SRCL={own:'自分の有給',co:'会社付与',none:'消化しない'};
+const plRule=()=>Object.assign({first:6,every:12,exp:24,days:PLT,fix:''},S.cfg.pl||{});
+function grantD(join,n){const r=plRule(),g0=addM(join,r.first);if(!n)return g0;if(!r.fix)return addM(g0,r.every*n);let y=+g0.slice(0,4);if(y+'-'+r.fix<=g0)y++;return (y+n-1)+'-'+r.fix}
 function plCalc(u,asOf){const e=S.emps[u],G=[],U=[];
- if(e.join)for(let n=0;;n++){const d=addM(e.join,6+12*n);if(d>asOf||(e.leave&&d>e.leave))break;const std=PLT[Math.min(n,6)],k=u+'|'+d;G.push({d,std,n:S.plg[k]!=null?S.plg[k]:std,exp:addM(d,24),k,adj:0,pool:'own',kind:'法定'})}
+ if(e.join)for(let n=0;;n++){const d=grantD(e.join,n),R0=plRule();if(d>asOf||(e.leave&&d>e.leave))break;const std=R0.days[Math.min(n,R0.days.length-1)],k=u+'|'+d;G.push({d,std,n:S.plg[k]!=null?S.plg[k]:std,exp:addM(d,R0.exp),k,adj:0,pool:'own',kind:'法定'})}
  (S.pla[u]||[]).forEach((a,i)=>{if(a.n>0){const co=a.k==='co';G.push({d:a.d,std:a.n,n:a.n,exp:a.x||addM(a.d,24),adj:1,i,memo:a.memo,pool:co?'co':'own',kind:co?'会社付与':'調整'})}else U.push({d:a.d,n:-a.n,src:'調整',memo:a.memo,i,pool:'own'})});
  G.sort((a,b)=>a.d.localeCompare(b.d));
  const set=new Set();Object.keys(S.ov).forEach(k=>{if(k.startsWith(u+'|'))set.add(k.slice(u.length+1))});S.lv.forEach(r=>{if(r.u===u&&r.ok)eachD(r.d0,r.d1,d=>set.add(d))});S.bulk.forEach(p=>eachD(p.s,p.e||p.s,d=>set.add(d)));
@@ -242,7 +254,7 @@ function plCalc(u,asOf){const e=S.emps[u],G=[],U=[];
  U.filter(x=>x.d<=asOf).forEach(x=>{x.short=0;if(x.pool==='none')return;let need=x.n;for(const g of G){if(need<=0)break;if(g.pool!==x.pool||g.d>x.d||g.exp<=x.d||g.rem<=0)continue;const t=Math.min(g.rem,need);g.rem-=t;g.used+=t;need-=t}x.short=need;short[x.pool]+=need});
  const sm=(f,p)=>G.filter(g=>g.pool===p&&f(g)).reduce((a,g)=>a+g.rem,0),bal=sm(g=>g.exp>asOf,'own')-short.own,balCo=sm(g=>g.exp>asOf,'co')-short.co,expd=sm(g=>g.exp<=asOf,'own'),sched=U.filter(x=>x.d>asOf&&x.pool!=='none').reduce((a,x)=>a+x.n,0),cur=[...G].reverse().find(g=>g.kind==='法定'&&g.n>=10);
  let five=null;if(cur){const lim=addM(cur.d,12);five={from:cur.d,lim,used:U.filter(x=>x.pool==='own'&&x.d>=cur.d&&x.d<lim).reduce((a,x)=>a+x.n,0)}}
- const cnt=G.filter(g=>g.kind==='法定').length,nx0=e.join?addM(e.join,6+12*cnt):'',nx=nx0&&!(e.leave&&nx0>e.leave)?{d:nx0,n:PLT[Math.min(cnt,6)]}:null;
+ const cnt=G.filter(g=>g.kind==='法定').length,nx0=e.join?grantD(e.join,cnt):'',nx=nx0&&!(e.leave&&nx0>e.leave)?{d:nx0,n:plRule().days[Math.min(cnt,plRule().days.length-1)]}:null;
  return{G,U,bal,balCo,short:short.own,shortCo:short.co,expd,sched,five,nx,coN:G.filter(g=>g.pool==='co').length}}
 function plDetail(u){const e=S.emps[u],c=plCalc(u,today),T=(h,b)=>`<div class="wrap" style="max-height:260px;margin-bottom:12px"><table class="z"><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${b}</table></div>`,
  opt=(cur)=>['own','co','none'].map(v=>`<option value="${v}"${cur===v?' selected':''}>${SRCL[v]}</option>`).join('');
@@ -267,21 +279,22 @@ function ridx(){const n=Object.keys(S.raw).length;if(RN!==n){RI={};Object.values
 function inP(a,dt){return a.some(p=>p.s<=dt&&dt<=(p.e||p.s))}
 function isHol(dt){return S.wk.includes(new Date(dt).getDay())||inP(S.hol,dt)}
 function info(u,dt){const k=u+'|'+dt,r=S.days[k],o=S.ov[k],g=!!S.gr[k],pe=S.pe[k]||{},e=S.emps[u]||{},lv=(LVI[k]&&S.ov[k]!=='w')?LVI[k]:null;let t='';
+const sv=e.shift?(S.sft||{})[k]:'',pt=(S.cfg.shifts||[]).find(p=>p.id===sv)||null;
 const i1=pe.i||(r&&r.i1),o1=pe.o||(r&&(r.o2||r.o1));
 if((e.join&&dt<e.join)||(e.leave&&dt>e.leave))t='out';
-else if(isHol(dt))t='hol';else if(o&&o!=='w')t=o;else if(inP(S.bulk,dt))t='bulk';else if(lv)t=lv.paid?'pl':'off';
-else if(r){if(!S.wk.length&&(r.sh||'').trim()==='休息')t='rest';else if(r.ab>0&&!e.nopunch)t='abs';else if(r.att>0)t='work'}
+else if(e.shift?sv==='off':isHol(dt))t='hol';else if(o&&o!=='w')t=o;else if(inP(S.bulk,dt))t='bulk';else if(lv)t=lv.paid?'pl':'off';
+else if(e.shift){if(i1||o1)t='work';else if(pt&&r&&dt<today)t='abs'}else if(r){if(!S.wk.length&&(r.sh||'').trim()==='休息')t='rest';else if(r.ab>0&&!e.nopunch)t='abs';else if(r.att>0)t='work'}
 const np0=t==='abs'&&!o&&dt<today;let hd='';if(t==='ham'||t==='hpm'){hd=t==='ham'?'am':'pm';t='half'}
 if((t===''||t==='abs')&&(pe.i||pe.o))t='work';
-const brk=S.cfg.brk,w=(t==='work'||t==='half'),sc=S.cfg.sch[new Date(dt).getDay()],st=g?S.cfg.gs:sc[0],lth=g?S.cfg.gs:((S.cfg.lt||{})[new Date(dt).getDay()]||sc[0]),en=sc[1],std=Math.max(0,tm(en)-tm(sc[0])-brk),a=tm(i1),b=tm(o1),ok=a!=null&&b!=null&&b>a,bk=ok?(S.bk[k]!==undefined?S.bk[k]:(b-a>=360?brk:0)):0;
+const brk=pt?+pt.b:S.cfg.brk,w=(t==='work'||t==='half'),sc=pt?[pt.s,pt.e]:S.cfg.sch[new Date(dt).getDay()],free=e.shift&&!pt,st=g&&!pt?S.cfg.gs:sc[0],lth=free?'':pt?pt.s:g?S.cfg.gs:((S.cfg.lt||{})[new Date(dt).getDay()]||sc[0]),en=sc[1],std=Math.max(0,tm(en)-tm(sc[0])-brk),a=tm(i1),b=tm(o1),ok=a!=null&&b!=null&&b>a,bk=ok?(S.bk[k]!==undefined?S.bk[k]:(b-a>=360?brk:0)):0;
 if(t==='half'&&!hd)hd=(a!=null&&a>=660)?'am':'pm';
 let st2=st,lth2=lth,en2=en,std2=std;const hS=S.cfg.hs||'13:00',hE=S.cfg.he||'12:00';
 if(t==='half'&&hd==='am'){st2=hS;lth2=hS;std2=Math.max(0,tm(en)-tm(hS))}
 if(t==='half'&&hd==='pm'){en2=hE;std2=Math.max(0,tm(hE)-tm(sc[0]))}
 let kn=ok?Math.max(0,b-a-bk):0,sj=0,late=0,early=0,mc=0,mc0=0,ml=0,mlx=0,mmin=0,ex=0,ot=0,hot=0;
-if(w){if(a!=null&&tm(lth2)!=null)late=Math.max(0,a-tm(lth2));if(b!=null&&tm(en2)!=null)early=Math.max(0,tm(en2)-b);
+if(w){if(free){lth2='';en2=''}if(a!=null&&tm(lth2)!=null)late=Math.max(0,a-tm(lth2));if(b!=null&&tm(en2)!=null)early=Math.max(0,tm(en2)-b);
  if(a==null)mc++;if(b==null&&dt<today)mc++;if(r&&r.att>0){if(!r.i1)mc0++;if(!(r.o2||r.o1)&&dt<today)mc0++}if(late&&S.dc[k]){ex=late;late=0}
- {const mS=!g&&!(t==='half'&&hd==='am')&&(S.cfg.mt||{})[new Date(dt).getDay()],mm=(a!=null&&mS&&tm(mS)!=null)?Math.max(0,a-tm(mS)):0;mmin=mm;if(S.dcm[k]!==undefined?!!S.dcm[k]:!!S.dc[k])mlx=mm;else if(S.sl[k]&&mm>0){late=Math.max(late,mm)}else ml=mm}
+ {const mS=!e.shift&&!g&&!(t==='half'&&hd==='am')&&(S.cfg.mt||{})[new Date(dt).getDay()],mm=(a!=null&&mS&&tm(mS)!=null)?Math.max(0,a-tm(mS)):0;mmin=mm;if(S.dcm[k]!==undefined?!!S.dcm[k]:!!S.dc[k])mlx=mm;else if(S.sl[k]&&mm>0){late=Math.max(late,mm)}else ml=mm}
  if(ok){sj=Math.max(0,b-Math.max(a,tm(st2))-bk);sj=Math.min(sj,std2+Math.max(S.cfg.cap,S.ap[k]||0));ot=Math.max(0,sj-std2)}}
 else if((t==='hol'||t==='rest'||t==='off')&&kn>0)hot=kn;
 const np=t==='abs'&&!o&&dt<today;if(np0)mc0=2;if(np)mc=2
@@ -289,7 +302,7 @@ const rs=ridx()[k]||[],f=q=>String(q[8]).includes('外勤'),hq=q=>String(q[7]||'
 const pi=rs.find(q=>hq(q)===i1)||null,po=rs.find(q=>hq(q)===o1)||null,rq=r||{};
 const inFw=w&&!pe.i&&(String(rq.q1).includes('外勤')||(pi&&f(pi))),outFw=w&&!pe.o&&((!rq.o2&&String(rq.q2).includes('外勤'))||(po&&f(po)));
 const locIn=pi&&inFw?pi[9]||'':'',locOut=po&&outFw?po[9]||'':'',note=[...new Set([pi,po].filter(q=>q&&f(q)&&q[10]).map(q=>q[10]))].join(' / ');
-return{t,hd:t==='half'?hd:'',lvp:LVP[k]||null,sl:!!S.sl[k],mmin,kn,sj,bk,ot,hot,late,early,ex,ml,mlx,bko:S.bk[k]!==undefined,src:(t==='pl'||t==='bulk'||t==='half')?(S.src[k]||(t==='bulk'?(e.bs||'own'):'own')):'',mc:(w||np)?mc:0,mc0,np,mi:(w&&a==null)||np,mo:(w&&b==null&&dt<today)||np,rq:S.rq[k]||(lv?{st:'yes',d:(lv.sub||lv.ap||'').slice(0,10),at:(lv.sub||'').slice(0,16),r:lv.reason,auto:1,late:lv.late}:null),lv,rqNeed:(['pl','half','off'].includes(t)||(t==='abs'&&!!o&&o!=='w')||early>0),fw:inFw||outFw,inFw,outFw,locIn,locOut,note,g,dc:!!S.dc[k],i1,o1,ei:!!pe.i,eo:!!pe.o,cm:S.cm[k]||'',ap:S.ap[k]||0,ck:!!S.ck[k],r,rs}}
+return{sft:pt||(sv==='off'?{n:''}:null),t,hd:t==='half'?hd:'',lvp:LVP[k]||null,sl:!!S.sl[k],mmin,kn,sj,bk,ot,hot,late,early,ex,ml,mlx,bko:S.bk[k]!==undefined,src:(t==='pl'||t==='bulk'||t==='half')?(S.src[k]||(t==='bulk'?(e.bs||'own'):'own')):'',mc:(w||np)?mc:0,mc0,np,mi:(w&&a==null)||np,mo:(w&&b==null&&dt<today)||np,rq:S.rq[k]||(lv?{st:'yes',d:(lv.sub||lv.ap||'').slice(0,10),at:(lv.sub||'').slice(0,16),r:lv.reason,auto:1,late:lv.late}:null),lv,rqNeed:(['pl','half','off'].includes(t)||(t==='abs'&&!!o&&o!=='w')||early>0),fw:inFw||outFw,inFw,outFw,locIn,locOut,note,g,dc:!!S.dc[k],i1,o1,ei:!!pe.i,eo:!!pe.o,cm:S.cm[k]||'',ap:S.ap[k]||0,ck:!!S.ck[k],r,rs}}
 const dim=()=>new Date(+ym.slice(0,4),+ym.slice(5),0).getDate();
 const pun=u=>Object.keys(S.days).some(k=>k.startsWith(u+'|'+ym)&&S.days[k].att>0);
 const rank=u=>S.emps[u].nopunch?2:(pun(u)?0:1);
@@ -297,7 +310,7 @@ const srtE=L=>L.sort((a,b)=>rank(a)-rank(b)||((S.emps[a].dept||'')+a).localeComp
 const emps=()=>srtE(Object.keys(S.emps).filter(u=>{const e=S.emps[u];if((e.leave&&e.leave<ym+'-01')||(e.join&&e.join>ym+'-31'))return false;return Object.keys(S.days).some(k=>k.startsWith(u+'|'+ym))||Object.keys(S.ov).some(k=>k.startsWith(u+'|'+ym))}));
 const tg=i=>{if(i.np)return '<span class="tg ab">打刻なし</span>';const c=i.hot>0?'hw':i.t==='work'||i.t==='half'?'ok':i.t==='hol'?'hol':(i.t==='pl'||i.t==='bulk')?'pl':i.t==='abs'?'ab':'',l=i.hot>0?'休日出勤':(LB[i.t]||'')+(i.t==='half'?(i.hd==='am'?'(午前休み)':'(午後休み)'):'');return l?`<span class="tg ${c}">${l}${i.src==='co'?'(会社付与)':i.src==='none'?'(消化なし)':''}</span>`:''};
 function sumOf(u){const e=S.emps[u],s={sd:0,wd:0,kn:0,sj:0,lc:0,lm:0,dl:0,dlnp:0,ec:0,em:0,ab:0,pl:0,off:0,mc:0,mc0:0,mlc:0,mlm:0,fw:0,nc:0,ot:0,hot:0};
-for(let d=1;d<=dim();d++){const i=info(u,ym+'-'+pad(d));if(i.t!=='out'&&i.t!=='hol')s.sd++;
+for(let d=1;d<=dim();d++){const i=info(u,ym+'-'+pad(d));if(i.t!=='out'&&i.t!=='hol'&&!(e.shift&&!i.sft))s.sd++;
 if(i.t==='work'){s.wd+=1}if(i.t==='half'){s.wd+=.5;s.pl+=.5}if(i.t==='pl'||i.t==='bulk')s.pl+=1;if(i.t==='abs'&&!i.np)s.ab+=1;if(i.t==='off')s.off+=1;
 if(i.t==='work'||i.t==='half'){s.kn+=i.kn;s.sj+=i.sj}
 if(i.late){s.lc++;s.lm+=i.late}if(i.ex||i.mlx){s.dl++;if(!(S.ph[u+'|'+ym+'-'+pad(d)]||[]).length)s.dlnp++}if(i.early){s.ec++;s.em+=i.early}s.mc+=i.mc;s.mc0+=i.mc0;if(i.ml>0){s.mlc++;s.mlm+=i.ml}if(i.fw)s.fw++;if(i.mc>0||(i.fw&&!i.ck))s.nc++;s.ot+=i.ot;s.hot+=i.hot}
@@ -340,7 +353,7 @@ function toggleDc(u,dt){const k=u+'|'+dt,m=mExcOf(k);lg(u,dt,'遅延証(遅刻)'
 function toggleDm(u,dt){const k=u+'|'+dt,m=mExcOf(k);lg(u,dt,'遅延証(掃除遅刻)',m?'あり':'なし',m?'なし':'あり');setM(k,!m);if(!m)delete S.sl[k];save();render()}
 function toggleLt(u,dt){const k=u+'|'+dt;lg(u,dt,'掃除遅刻の扱い',S.sl[k]?'遅刻として数える':'自動',S.sl[k]?'自動':'遅刻として数える');if(S.sl[k])delete S.sl[k];else{S.sl[k]=1;setM(k,false)}save();render()}
 const ltbtn=(u,dt,l)=>`<button class="btn g sm" onclick="event.stopPropagation();toggleLt('${u}','${dt}')">${l}</button>`;
-function edit(u,dt){const dl=$('#dlg'),k=u+'|'+dt,i=info(u,dt),r=i.r||{},oI=r.i1||'',oO=r.o2||r.o1||'',w=i.t==='work'||i.t==='half',wk=new Date(dt).getDay(),hol=isHol(dt);
+function edit(u,dt){const dl=$('#dlg'),k=u+'|'+dt,i=info(u,dt),r=i.r||{},oI=r.i1||'',oO=r.o2||r.o1||'',w=i.t==='work'||i.t==='half',wk=new Date(dt).getDay(),hol=(S.emps[u]||{}).shift?S.sft[k]==='off':isHol(dt);
 const rr=(ridx()[k]||[]).slice().sort((a,b)=>String(a[7]).localeCompare(b[7])),hl=LI[k]||[],showDc=(w||i.np)&&(i.late>0||i.ex>0||i.ml>0||i.mlx>0||i.mc>0||S.dc[k]||S.dcm[k]!==undefined||(S.ph[k]||[]).length>0),chk=i.mc>0||(i.fw&&!S.ck[k]),needRq=(i.rqNeed||i.late>0||!!S.rq[k])&&(!i.lv||!!S.rq[k]),lvb=i.lv?`<div class="sec"><h3>休暇申請(アプリの承認データ)</h3><div style="line-height:1.9">${i.lv.d0}${i.lv.d1!==i.lv.d0?'〜'+i.lv.d1:''}　<span class="tg ${i.lv.paid?'ok':'hw'}">${i.lv.paid?'有給使用':'有給使用なし(無給)'}</span> <span class="tg ok">承認済</span>${i.lv.late?' <span class="tg hw">事後申請</span>':''}<br>申請日時: <b>${esc((i.lv.sub||'').slice(0,16)||'—')}</b>${i.lv.ap&&i.lv.ap!==(i.lv.sub||'').slice(0,10)?'　<small>(申請日の記載: '+esc(i.lv.ap)+')</small>':''}<br>理由: ${esc(i.lv.reason||'—')}</div></div>`:'';
 const ch=[i.late?`<span class="tg ab">遅刻 ${hm(i.late)}</span>`:'',i.ml?`<span class="tg hw">掃除遅刻 ${hm(i.ml)}</span>`:'',(i.ex||i.mlx)?'<span class="dly">遅延証</span>':'',i.early?`<span class="tg ab">早退 ${hm(i.early)}</span>`:'',i.mc?`<span class="tg ab">打刻漏れ ${i.mc}</span>`:'',i.fw?'<span class="ch" style="margin:0">外勤</span>':''].join('');
 const loc=[i.inFw?'出勤: '+(i.locIn||'場所情報なし'):'',i.outFw?'退勤: '+(i.locOut||'場所情報なし'):'',i.note?'理由: '+i.note:''].filter(Boolean).map(esc).join('　');
@@ -409,7 +422,7 @@ $('#bh').innerHTML=`<b>${esc(nm(u))}</b>${e.nopunch?' (打刻不要)':''}　勤�
 h='<tr><th>日付</th><th>曜</th><th>区分</th><th>出勤時間</th><th>退勤時間</th><th>休憩</th><th>打刻実動</th><th>申請実動</th><th>時間外</th><th>遅刻</th><th>早退</th><th class=l>備考</th></tr>';
 for(let d=1;d<=n;d++){const dt=ym+'-'+pad(d),i=info(u,dt),wk=new Date(dt).getDay(),w=i.t==='work'||i.t==='half',sh=w||i.hot>0||i.np;
 const cl=i.t==='hol'?'hol':i.t==='abs'?'c-abs':(i.t==='pl'||i.t==='bulk')?'c-pl':(i.t==='out'||i.t==='rest'||i.t==='off')?'we':'';
-const nt=[i.inFw?'出勤(外勤): '+(i.locIn||'場所情報なし'):'',i.outFw?'退勤(外勤): '+(i.locOut||'場所情報なし'):'',i.note?'理由: '+i.note:'',i.g?'グループ会社出勤':'',i.lv?'休暇申請('+(i.lv.paid?'有給使用':'有給使用なし・無給')+')':'',i.ap?'残業事前申請 '+(i.ap/60)+'h':'',S.ov[u+'|'+dt]?'手動':'',(i.r&&i.r.ap)||'',i.cm?'コメント: '+i.cm:''].filter(Boolean).map(esc).join(' / ')+(i.fw?` <button class="btn g sm" onclick="event.stopPropagation();toggleCk('${u}','${dt}')">${i.ck?'✓ 外勤確認済み(取消)':'外勤確認済みにする'}</button>`:'')+((i.rqNeed||i.rq)?' '+rqChip(i):'')+((i.lvp||[]).map(r=>` <span class="tg" style="background:#e6dcff;color:#5b34c9">休暇申請(${LVST[lvSt(r)]})</span> ${r.paid?'有給使用':'有給使用なし'} ${esc((r.sub||'').slice(5,16).replace('-','/'))}申請 ${esc(r.reason||'')}`).join(''));
+const nt=[i.inFw?'出勤(外勤): '+(i.locIn||'場所情報なし'):'',i.outFw?'退勤(外勤): '+(i.locOut||'場所情報なし'):'',i.note?'理由: '+i.note:'',i.g?'グループ会社出勤':'',S.emps[u].shift?(i.sft?(i.sft.n?'シフト: '+i.sft.n:''):(w?'シフト未設定':'')):'',i.lv?'休暇申請('+(i.lv.paid?'有給使用':'有給使用なし・無給')+')':'',i.ap?'残業事前申請 '+(i.ap/60)+'h':'',S.ov[u+'|'+dt]?'手動':'',(i.r&&i.r.ap)||'',i.cm?'コメント: '+i.cm:''].filter(Boolean).map(esc).join(' / ')+(i.fw?` <button class="btn g sm" onclick="event.stopPropagation();toggleCk('${u}','${dt}')">${i.ck?'✓ 外勤確認済み(取消)':'外勤確認済みにする'}</button>`:'')+((i.rqNeed||i.rq)?' '+rqChip(i):'')+((i.lvp||[]).map(r=>` <span class="tg" style="background:#e6dcff;color:#5b34c9">休暇申請(${LVST[lvSt(r)]})</span> ${r.paid?'有給使用':'有給使用なし'} ${esc((r.sub||'').slice(5,16).replace('-','/'))}申請 ${esc(r.reason||'')}`).join(''));
 const k0=u+'|'+dt,o0=(i.ei||i.eo||i.bko||S.ov[k0])?orig(u,dt):null,r0=i.r||{},two=(a,b,miss)=>`<span class="e1${miss?' miss':''}">${a}</span><span class="e2">修正 ${b}</span>`,lab=x=>x.np?'打刻なし':(x.hot>0?'休日出勤':(LB[x.t]||'')+(x.t==='half'?(x.hd==='am'?'(午前休み)':'(午後休み)'):'')+(x.src==='co'?'(会社付与)':x.src==='none'?'(消化なし)':'')),
 tIn=`<span class="${i.ml>0?'mt-late':''}" title="${i.ml>0?'掃除('+((S.cfg.mt||{})[wk]||'')+')に'+i.ml+'分遅刻':''}">${i.i1||'--'}</span>`,
 cIn=i.ei?two(r0.i1||'打刻漏れ',tIn,!r0.i1):'',cOut=i.eo?two(r0.o2||r0.o1||'打刻漏れ',i.o1,!(r0.o2||r0.o1)):'',cBk=i.bko?two(o0&&o0.bk?hm(o0.bk):'—',hm(i.bk),false):'',cTp=(S.ov[k0]&&o0&&lab(o0)!==lab(i))?two(lab(o0),lab(i),o0.np):'';
@@ -500,7 +513,7 @@ CL.photoDel=id=>deleteDoc(doc(db,CN('att_photos'),id));
 let busy=false,gen=0,tm0=null;CL.busy=()=>busy;
 CL.push=()=>{gen++;busy=true;clearTimeout(tm0);stat('保存中…');tm0=setTimeout(doPush,800)};
 async function doPush(){const g=gen;try{
- await setDoc(doc(db,CN('att_meta'),'main'),clean({emps:S.emps,hol:S.hol,bulk:S.bulk,wk:S.wk,gr:S.gr,dc:S.dc,dcm:S.dcm,bk:S.bk,src:S.src,sl:S.sl,pe:S.pe,cm:S.cm,ap:S.ap,ck:S.ck,rq:S.rq,lv:S.lv,plg:S.plg,pla:S.pla,ph:S.ph,ov:S.ov,cfg:Object.assign({},S.cfg,{sch:S.cfg.sch.map(a=>a.join('|'))}),updated:Date.now()}));
+ await setDoc(doc(db,CN('att_meta'),'main'),clean({emps:S.emps,hol:S.hol,bulk:S.bulk,wk:S.wk,gr:S.gr,dc:S.dc,dcm:S.dcm,bk:S.bk,src:S.src,sl:S.sl,pe:S.pe,cm:S.cm,ap:S.ap,ck:S.ck,rq:S.rq,lv:S.lv,plg:S.plg,pla:S.pla,ph:S.ph,ov:S.ov,sft:S.sft,cfg:Object.assign({},S.cfg,{sch:S.cfg.sch.map(a=>a.join('|'))}),updated:Date.now()}));
  for(const m of [...dirty]){const days={};for(const k in S.days)if(k.split('|')[1].startsWith(m))days[k]=S.days[k];
   await setDoc(doc(db,CN('att_months'),m),clean({days}));
   const rows=Object.values(S.raw).filter(r=>String(r[7]).startsWith(m)).map(r=>JSON.stringify(r));
@@ -517,7 +530,7 @@ async function pull(){stat('読込中…');try{
  const m=await getDoc(doc(db,CN('att_meta'),'main'));
  try{const o=await getDoc(doc(db,CO===2?'att_meta':'att2_meta','main')),n=o.exists()&&(o.data().cfg||{}).coName;if(n)localStorage.setItem('ldy_att_name'+(3-CO),n)}catch(e){}
  if(m.exists()){const d=m.data(),mg=(a,b)=>loc?Object.assign({},a||{},b||{}):(a||{}),c=Object.assign({},d.cfg||{});if(c.sch)c.sch=c.sch.map(x=>String(x).split('|'));if(c.sch&&c.lt===undefined){if(c.mt===undefined){c.mt={};c.lt={};if(c.sch[1]&&c.sch[1][0]==='08:45'){c.mt[1]='08:45';c.lt[1]='09:00'}}else if(c.mt[1]==='08:45'&&c.sch[1]&&c.sch[1][0]==='09:00'){c.sch[1][0]='08:45';c.lt={1:'09:00'}}else c.lt={}}
-  S.emps=mg(d.emps,S.emps);S.gr=mg(d.gr,S.gr);S.dc=mg(d.dc,S.dc);S.dcm=mg(d.dcm,S.dcm);S.bk=mg(d.bk,S.bk);S.src=mg(d.src,S.src);S.sl=mg(d.sl,S.sl);S.pe=mg(d.pe,S.pe);S.cm=mg(d.cm,S.cm);S.ap=mg(d.ap,S.ap);S.ck=mg(d.ck,S.ck);S.rq=mg(d.rq,S.rq);S.plg=mg(d.plg,S.plg);S.pla=mg(d.pla,S.pla);S.lv=loc?[...new Map([...(d.lv||[]),...S.lv].map(r=>[r.id,r])).values()]:(d.lv||[]);S.ph=mg(d.ph,S.ph);S.ov=mg(d.ov,S.ov);
+  S.emps=mg(d.emps,S.emps);S.gr=mg(d.gr,S.gr);S.dc=mg(d.dc,S.dc);S.dcm=mg(d.dcm,S.dcm);S.bk=mg(d.bk,S.bk);S.src=mg(d.src,S.src);S.sl=mg(d.sl,S.sl);S.pe=mg(d.pe,S.pe);S.cm=mg(d.cm,S.cm);S.ap=mg(d.ap,S.ap);S.ck=mg(d.ck,S.ck);S.rq=mg(d.rq,S.rq);S.plg=mg(d.plg,S.plg);S.pla=mg(d.pla,S.pla);S.lv=loc?[...new Map([...(d.lv||[]),...S.lv].map(r=>[r.id,r])).values()]:(d.lv||[]);S.ph=mg(d.ph,S.ph);S.ov=mg(d.ov,S.ov);S.sft=mg(d.sft,S.sft);
   if(!(loc&&S.hol.length))S.hol=mig(d.hol);if(!(loc&&S.bulk.length))S.bulk=mig(d.bulk);if(!loc&&d.wk)S.wk=d.wk;
   S.cfg=loc?Object.assign({},DC,c,S.cfg):Object.assign(S.cfg,c);
   const cd={};(await mine('att_months')).forEach(x=>Object.assign(cd,x.data().days||{}));S.days=loc?Object.assign({},cd,S.days):Object.assign(S.days,cd);
@@ -575,7 +588,7 @@ body.psheet #ps{display:block}
 function sheet(u){
   const s=sumOf(u),c=S.cfg.sch[2],std=tm(c[1])-tm(c[0])-S.cfg.brk;
   let h=`<div class="pg"><h1>${+ym.slice(0,4)}年　${+ym.slice(5)}月　出勤簿</h1><div style="text-align:right">${esc(myName())}</div>
-<table class="top"><tr><th>名前</th><td colspan="2">${esc(nm(u))}</td></tr><tr><th>勤務開始</th><th>勤務終了</th><th>所定時間</th></tr><tr><td>${c[0]}</td><td>${c[1]}</td><td>${hm(std)}</td></tr></table>
+<table class="top"><tr><th>名前</th><td colspan="2">${esc(nm(u))}</td></tr><tr><th>勤務開始</th><th>勤務終了</th><th>所定時間</th></tr>${S.emps[u].shift?'<tr><td colspan="3">シフト制</td></tr>':`<tr><td>${c[0]}</td><td>${c[1]}</td><td>${hm(std)}</td></tr>`}</table>
 <table><colgroup><col style="width:5%"><col style="width:4%"><col style="width:8%">${'<col style="width:8.6%">'.repeat(8)}<col></colgroup>
 <tr><th colspan="2">日付</th><th>区分</th><th>出勤時間</th><th>退勤時間</th><th>休憩時間</th><th>打刻実動</th><th>申請実動</th><th>時間外</th><th>遅刻</th><th>早退</th><th>備考</th></tr>`;
   for(let d=1;d<=dim();d++){
@@ -697,6 +710,41 @@ $('#ppdf').onclick=()=>{if(rows.length<2){alert('出力するデータがあり�
   $('#ps').innerHTML=`<div class="pg"><h1>勤怠 期間集計</h1><div style="text-align:right">${esc(myName())}　${c.from} ～ ${c.to}</div><h3>人ごとの集計</h3>`
     +tb(rows[0],[...rows.slice(1),total])+`<h3>遅刻・休みの明細${DF==='すべて'?'':'（'+DF+'）'}</h3>`+(L.length?tb(DH,L.map(line)):'<p>該当はありません</p>')+'</div>';
   document.body.classList.add('psheet');const t=document.title;document.title='期間集計_'+myName()+'_'+c.from+'_'+c.to;window.print();document.title=t};
+const base=render;render=function(){base();draw()};
+})();
+</script>
+<script>
+/* ▼ 有給ルール・シフト設定 ▼ */
+(function(){
+const A=a=>String(a);
+function draw(){
+  if(!$('#emp').classList.contains('on'))return;
+  const r=plRule(),P=S.cfg.shifts||[],all=srtE(Object.keys(S.emps)),su=all.filter(u=>S.emps[u].shift);
+  $('#r_first').value=r.first;$('#r_every').value=r.every;$('#r_exp').value=r.exp;$('#r_days').value=r.days.join(',');$('#r_fix').value=r.fix;
+  const low=[10,11,12,14,16,18,20].some((v,n)=>r.days[Math.min(n,r.days.length-1)]<v)||r.first>6||r.every>12||r.exp<24;
+  $('#r_warn').textContent=low?'※ フルタイムの法定の最低基準を下回る可能性があります。確認してください。':'';
+  $('#sp_list').innerHTML='<tr><th>名称</th><th>始業</th><th>終業</th><th>休憩(分)</th><th></th></tr>'+P.map((p,j)=>`<tr><td><input type="text" data-j="${j}" data-f="n" value="${esc(p.n)}" style="width:110px"></td><td><input type="time" data-j="${j}" data-f="s" value="${p.s}"></td><td><input type="time" data-j="${j}" data-f="e" value="${p.e}"></td><td><input type="number" data-j="${j}" data-f="b" value="${p.b}" style="width:70px"></td><td><button class="btn g sm" data-del="${j}">削除</button></td></tr>`).join('');
+  $('#sp_who').innerHTML=all.map(u=>`<label style="display:inline-block;margin:3px 14px 3px 0"><input type="checkbox" data-su="${u}"${S.emps[u].shift?' checked':''}> ${esc(nm(u))}</label>`).join('');
+  const po='<option value="">未設定</option><option value="off">休み</option>'+P.map(p=>`<option value="${p.id}">${esc(p.n)}</option>`).join('');
+  const bu=$('#sb_u').value,bv=$('#sb_v').value;$('#sb_u').innerHTML=su.map(u=>`<option value="${u}">${esc(nm(u))}</option>`).join('');$('#sb_v').innerHTML=po;if(su.includes(bu))$('#sb_u').value=bu;$('#sb_v').value=bv;
+  const ds=[...Array(dim())].map((_,d)=>ym+'-'+pad(d+1));
+  $('#sp_grid').innerHTML=su.length?'<tr><th class="l">'+ym+'</th>'+ds.map(d=>`<th>${+d.slice(8)}<br><small>${WD[new Date(d).getDay()]}</small></th>`).join('')+'</tr>'+su.map(u=>'<tr><td class="l">'+esc(nm(u))+'</td>'+ds.map(d=>`<td><select data-k="${u}|${d}" style="padding:2px">${po}</select></td>`).join('')+'</tr>').join(''):'<tr><td>上で「シフト制の人」にチェックを入れてください</td></tr>';
+  document.querySelectorAll('#sp_grid select').forEach(x=>{x.value=S.sft[x.dataset.k]||'';x.onchange=()=>{const [u,d]=x.dataset.k.split('|');set(u,d,x.value);save();render()}});
+  document.querySelectorAll('#sp_list input').forEach(x=>x.onchange=()=>{const p=P[x.dataset.j],f=x.dataset.f;p[f]=f==='b'?+x.value:x.value;save();render()});
+  document.querySelectorAll('#sp_list [data-del]').forEach(b=>b.onclick=()=>{const p=P[b.dataset.del];if(!confirm('「'+p.n+'」を削除します。このシフトを入れた日は「未設定」になります。'))return;P.splice(b.dataset.del,1);Object.keys(S.sft).forEach(k=>{if(S.sft[k]===p.id)S.sft[k]=''});save();render()});
+  document.querySelectorAll('#sp_who input').forEach(x=>x.onchange=()=>{S.emps[x.dataset.su].shift=x.checked;save();render()});
+  if(RO())document.querySelectorAll('#emp [data-p="pl"] input,#emp [data-p="sft"] input,#emp [data-p="sft"] select,#emp [data-p="sft"] button').forEach(x=>x.disabled=true);
+}
+function set(u,d,v){const nmv=x=>x==='off'?'休み':((S.cfg.shifts||[]).find(p=>p.id===x)||{}).n||'未設定';lg(u,d,'シフト',nmv(S.sft[u+'|'+d]),nmv(v));S.sft[u+'|'+d]=v}
+['first','every','exp','days','fix'].forEach(f=>$('#r_'+f).onchange=e=>{const r=Object.assign({},plRule()),v=e.target.value.trim();
+  if(f==='days'){const a=v.split(/[,、\s]+/).map(Number).filter(n=>n>=0);if(a.length)r.days=a}
+  else if(f==='fix'){if(v&&!/^(0\d|1[0-2])-([0-2]\d|3[01])$/.test(v)){alert('04-01 の形で入力してください');return}r.fix=v}
+  else r[f]=Math.max(1,Math.round(+v)||r[f]);
+  S.cfg.pl=r;save();render()});
+$('#sp_add').onclick=()=>{(S.cfg.shifts=S.cfg.shifts||[]).push({id:'s'+Date.now().toString(36),n:'シフト'+((S.cfg.shifts||[]).length+1),s:'09:00',e:'18:00',b:60});save();render()};
+$('#sb_go').onclick=()=>{const u=$('#sb_u').value,v=$('#sb_v').value,w=[...document.querySelectorAll('#sb_w input:checked')].map(x=>+x.value);if(!u||!w.length)return;
+  for(let d=1;d<=dim();d++){const dt=ym+'-'+pad(d);if(w.includes(new Date(dt).getDay()))set(u,dt,v)}save();render()};
+$('#sb_w').innerHTML=WD.split('').map((c,i)=>`<label style="margin-right:8px"><input type="checkbox" value="${i}">${c}</label>`).join('');
 const base=render;render=function(){base();draw()};
 })();
 </script>
