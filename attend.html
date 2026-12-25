@@ -377,7 +377,7 @@ $('#w_go').onclick=async()=>{if(RO()||$('#w_t').value.trim()!=='削除')return;i
  try{if(CL.wipeCloud)await CL.wipeCloud({days:!!o.days,log:!!o.log,photoIds:o.ph?Object.values(S.ph).reduce((a,x)=>a.concat(x),[]).map(p=>p.id).filter(Boolean):[]});
   if(o.days){S.days={};S.raw={};RN=-1;RI=null}if(o.lv)S.lv=[];if(o.man){S.pe={};S.ov={};S.cm={};S.rq={};S.ck={};S.dc={};S.dcm={};S.bk={};S.src={};S.sl={};S.ap={};S.gr={};S.ncert={}}if(o.ph)S.ph={};if(o.log)S.log=[];if(o.pl){S.pla={};S.plg={}}if(o.emp)S.emps={};
   dirty.clear();save();if(CL.flush)await CL.flush();$('#w_t').value='';$('#w_go').disabled=true;$('#w_m').textContent='削除しました';render()}catch(x){$('#w_m').textContent='失敗: '+x.message}};
-const ckBox=(u,dt,i)=>`<input type="checkbox" class="fwck" title="外勤確認"${i.ck?' checked':''} onclick="event.stopPropagation();toggleCk('${u}','${dt}')">`;
+const ckBox=(u,dt,i)=>i.ck?'<b class="okc" title="外勤確認済み">✓</b>':'';
 function certTags(u,dt,i){const t=(c,x)=>`<b class="tgs ${c}">${x}</b>`,has=i.late>0||i.ml>0||i.near>0,cert=i.ex>0||i.mlx>0||i.nx>0;
  let h=(i.late?t('mt-lt','遅刻 '+hm(i.late)):'')+(i.ml>0?t('mt-late',(S.cfg.cleanName||'掃除')+' '+hm(i.ml)):'')+(i.near>0?t('mt-near',S.cfg.nearName||'直前'):'')+(i.sl&&i.mmin>0?t('mt-lt','掃除→遅刻'):'');
  if(cert)h+=t('cert','遅延証')+' '+((S.ph[u+'|'+dt]||[]).length?phl(u,dt):`<span class="c-late" title="写真なし">${ic('cam')}</span>`);
@@ -385,7 +385,6 @@ function certTags(u,dt,i){const t=(c,x)=>`<b class="tgs ${c}">${x}</b>`,has=i.la
 function toggleCert(u,dt){if(RO())return;const k=u+'|'+dt,i=info(u,dt),on=i.late>0||i.ml>0||i.near>0;let d=!!S.dc[k],m=mExcOf(k);
  if(on){if(i.late>0)d=true;if(i.ml>0)m=true;if(i.near>0)S.ncert[k]=1}else{d=m=false;delete S.ncert[k]}
  if(d)S.dc[k]=1;else delete S.dc[k];setM(k,m);lg(u,dt,'遅延証',on?'なし':'あり',on?'あり':'なし');save();render()}
-function toggleCk(u,dt){const k=u+'|'+dt;lg(u,dt,'外勤確認',S.ck[k]?'済み':'未確認',S.ck[k]?'未確認':'済み');if(S.ck[k])delete S.ck[k];else S.ck[k]=1;save();render()}
 const dbtn=(u,dt,l)=>`<button class="btn g sm" onclick="event.stopPropagation();toggleDc('${u}','${dt}')">${l}</button>`;
 function orig(u,dt){const k=u+'|'+dt,o=S.ov[k],p=S.pe[k],b=S.bk[k];delete S.ov[k];delete S.pe[k];delete S.bk[k];const i=info(u,dt);if(o!==undefined)S.ov[k]=o;if(p!==undefined)S.pe[k]=p;if(b!==undefined)S.bk[k]=b;return i}
 const mExcOf=k=>S.dcm[k]!==undefined?!!S.dcm[k]:!!S.dc[k];
@@ -863,7 +862,7 @@ function legend(){const c=S.cfg,sw=(col,x)=>`<span><i class="sw" style="backgrou
    '<span><b class="dly">遅延証</b> 免除</span>',sw('var(--fw)','外勤打刻'),sw('#fff0f1','会社休日'),sw('#e4f6ea','有給'),sw('#ffc9c9','欠勤'),'<span class="c-late">赤字=遅刻・早退・打刻漏れ</span>'];
   const g=$('#grid .lgd'),b=$('#book .lgd');
   if(g)g.innerHTML=[...h,'<span><b class="chk">!</b> 要チェック</span>','<span>有=有給　欠=欠勤　漏=打刻なし　半=半休　休出=休日出勤</span>',`<span>${ic('cm')} コメント　${ic('ed')} 修正</span>`].join('');
-  if(b)b.innerHTML=[...h,`<span>${ic('cam')} 遅延証の写真（赤=写真なし）</span>`,'<span><input type="checkbox" checked disabled> 外勤確認済み</span>'].join('')}
+  if(b)b.innerHTML=[...h,`<span>${ic('cam')} 遅延証の写真（赤=写真なし）</span>`,'<span><b class="okc">✓</b> 外勤確認済み</span>'].join('')}
 const base=render;render=function(){base();legend();
   for(const k in F){const [q,ty,d]=F[k],v=S.cfg[k];if(ty==='c')$(q).checked=v??d;else $(q).value=v||d}
   const st=document.documentElement.style;st.setProperty('--late',S.cfg.lateColor||'#ff6b6b');st.setProperty('--latefg',S.cfg.lateFg||'#3d1400');st.setProperty('--nearfg',S.cfg.nearFg||'#3d1f00');st.setProperty('--cleanfg',S.cfg.cleanFg||'#7a4300');st.setProperty('--near',S.cfg.nearColor||'#ff9f43');st.setProperty('--clean',S.cfg.cleanColor||'#ffe08a');all()};
