@@ -218,7 +218,7 @@ const esc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;',
 function undo(u,dt,f,from,to){const v=x=>x==='削除'?'':String(x||''),now=Date.now(),gone=[];let cur=v(from);
  const item=f==='有給(付与・調整)'; // 同じ日に複数あるので、その項目の「追加」だけを探す
  for(const l of S.log.filter(l=>l.u===u&&l.dt===dt&&l.f===f&&(!item||(to==='削除'&&!l.a&&l.b===from))).reverse().sort((x,y)=>y.ts-x.ts)){
-  if(now-l.ts>180000||v(l.b)!==cur)return false;
+  if(l.by!==(window.ME||'')||now-l.ts>10000||v(l.b)!==cur)return false;
   gone.push(l);cur=v(l.a);
   if(cur===v(to)){S.log=S.log.filter(x=>!gone.includes(x));dirty.add(dt.slice(0,7));return true}}
  return false}
@@ -226,7 +226,7 @@ function undo(u,dt,f,from,to){const v=x=>x==='削除'?'':String(x||''),now=Date.
 function visLog(){const v=x=>x==='削除'?'':String(x||''),G={};let out=[];
  for(const l of [...S.log].sort((x,y)=>x.ts-y.ts)){const g=G[l.u+'|'+l.dt+'|'+l.f]||(G[l.u+'|'+l.dt+'|'+l.f]=[]),item=l.f==='有給(付与・調整)',gone=[];let cur=v(l.a),hit=false;
   for(const p of g.filter(p=>!item||(l.b==='削除'&&!p.a&&p.b===l.a)).reverse()){
-   if(l.ts-p.ts>180000||v(p.b)!==cur)break;
+   if(p.by!==l.by||l.ts-p.ts>10000||v(p.b)!==cur)break;gone.push(p);cur=v(p.a);if(cur===v(l.b)){hit=true;break}}
   if(hit){gone.forEach(p=>g.splice(g.indexOf(p),1));out=out.filter(x=>!gone.includes(x))}else{g.push(l);out.push(l)}}
  return out}
 function lg(u,dt,f,a,b){a=a||'';b=b||'';if(a===b||undo(u,dt,f,a,b))return;S.log.push({ts:Date.now(),by:window.ME||'',u,n:nm(u),dt,f,a,b});dirty.add(dt.slice(0,7))}
