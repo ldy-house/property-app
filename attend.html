@@ -103,7 +103,7 @@ a.nl{color:inherit;text-decoration:none;border-bottom:1px dotted #99a}a.nl:hover
 
 <section class="tab" id="imp"><div class="ph"><h1>取込</h1><p>打刻アプリのエクスポートを取り込みます。期間が重なるファイルは新しい方で上書きします。</p></div>
 <div class="card"><label class="drop" id="dz"><b>xlsxファイルをここにドロップ、またはクリックして選択</b>「每日统计」の全項目と「原始记录」(打刻ログ・場所)を保存します(複数選択可)<input type="file" id="file" accept=".xlsx" multiple></label><div id="ilog">未取込</div></div>
-<div class="card"><h2>休暇申請(承認データ)を取り込む</h2><p><small>打刻アプリの「休暇申請」のエクスポート(.xls / .xlsx)です。承認済みの申請は、日付ごとに有給(使用)または無給の休みとして出勤簿に反映し、申請日・理由も自動で入ります。</small></p><input type="file" id="lfile" accept=".xls,.xlsx" multiple><div id="llog" style="margin-top:8px"></div></div>
+<div class="card"><h2>休暇申請(承認データ)を取り込む</h2><p><small>打刻アプリの「休暇申請」のエクスポート(.xls / .xlsx)です。承認済みの申請は、日付ごとに有給(使用)または無給の休みとして出勤簿に反映し、申請日・理由も自動で入ります。中国語項目(请假类型など)の書式は自動で判別します。</small></p><input type="file" id="lfile" accept=".xls,.xlsx" multiple><div id="llog" style="margin-top:8px"></div></div>
 <div class="card"><h2>バックアップ</h2><button class="btn g" id="bk">JSON書き出し</button> <input type="file" id="rs" accept=".json"><p><small>データはFirestore(att_meta / att_months / att_raw / att_log)に自動保存され、ブラウザにもキャッシュします。</small></p></div></section>
 
 <section class="tab" id="emp"><div class="ph"><h1>設定</h1><p>社員、勤務時間、休日、一斉有給を設定します。社員は、打刻がある人が上、打刻不要の人は最後に並びます。</p></div>
@@ -255,7 +255,22 @@ const PLT=[10,11,12,14,16,18,20],fd=x=>Number.isInteger(x)?String(x):x.toFixed(1
 function addM(iso,m){const [y,mo,d]=iso.split('-').map(Number),t=new Date(Date.UTC(y,mo-1+m,1)),last=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();t.setUTCDate(Math.min(d,last));return t.toISOString().slice(0,10)}
 function eachD(a,b,fn){const e=Date.parse(b+'T00:00:00Z');let t=Date.parse(a+'T00:00:00Z'),n=0;while(t<=e&&n++<400){fn(new Date(t).toISOString().slice(0,10));t+=864e5}}
 function nd(v){if(v==null||v==='')return '';if(typeof v==='number'){return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10)}const m=/(\d{4})[-\/年](\d{1,2})[-\/月](\d{1,2})/.exec(String(v));return m?m[1]+'-'+pad(+m[2])+'-'+pad(+m[3]):''}
-function parseLv(rows){const H=(rows[0]||[]).map(x=>String(x||'')),ix=(n,fb)=>{const j=H.findIndex(h=>h.includes(n));return j>=0?j:fb},
+/* M&K形式(中国語項目)の休暇申請。項目名で読み、必須の項目が無ければ取込を止める */
+function parseLvCN(rows,H){const need={id:'承認番号',res:'承認結果',sub:'開始時間',uid:'ユーザーIDをスポンサー',nm:'スポンサー名',dp:'スポンサー部門',ty:'请假类型',d0:'开始时间',d1:'结束时间',du:'时长',rs:'申请原因'},c={},miss=[],out=[];
+for(const k in need){c[k]=H.findIndex(h=>h.startsWith(need[k]));if(c[k]<0)miss.push(need[k])}
+if(miss.length)throw new Error('項目が見つからないため取り込みませんでした: '+miss.join('、'));
+for(let i=1;i<rows.length;i++){const r=rows[i];if(!r||!r[c.id]||!r[c.uid])continue;const d0=nd(r[c.d0]),d1=nd(r[c.d1]);
+ if(!d0||!d1||d1<d0)throw new Error((i+1)+'行目の日付が読めないため取り込みませんでした');
+ const ty=String(r[c.ty]||'').trim(),dm=/^(\d+(?:\.\d+)?)\s*日$/.exec(String(r[c.du]||'').trim()),dur=dm?+dm[1]:null,known=ty==='年假'||(ty.startsWith('病假')&&ty.includes('默认使用年假抵扣')),
+ unk=!known?'未対応の種類「'+ty+'」':(dur===null||!Number.isInteger(dur))?'時間・半日の申請「'+String(r[c.du]||'')+'」':'',
+ res=String(r[c.res]||''),sub=nd(r[c.sub])?String(r[c.sub]).slice(0,19):'';
+ out.push({id:String(r[c.id]),u:String(r[c.uid]),name:String(r[c.nm]||'').trim(),dept:String(r[c.dp]||'').trim(),d0,d1,paid:known,reason:String(r[c.rs]||'').slice(0,300),ap:sub.slice(0,10),sub,res,ok:/一致|同意|承認|通過/.test(res)&&!/不|否|拒|取消|撤|却下/.test(res),late:!!(sub&&sub.slice(0,10)>d0),ty,dur,unk})}
+return out}
+/* 確認が必要な理由。日数は現在の会社休日・シフトで毎回数え直す */
+function lvChk(r){if(!r.ok)return '';if(r.unk)return r.unk+'(出勤簿に未反映)';if(r.dur==null)return '';const e=S.emps[r.u]||{};let n=0;eachD(r.d0,r.d1,d=>{if(!(e.shift?(S.sft||{})[r.u+'|'+d]==='off':isHol(d)))n++});return n===r.dur?'':'申請は'+r.dur+'日、休日を除くと'+n+'日'}
+function parseLv(rows){const H=(rows[0]||[]).map(x=>String(x||''));if(H.includes('请假类型'))return parseLvCN(rows,H);
+if(!H.some(h=>h.includes('申請休暇開始日')))throw new Error('対応していない書式のため取り込みませんでした');
+const ix=(n,fb)=>{const j=H.findIndex(h=>h.includes(n));return j>=0?j:fb},
 c={id:ix('承認番号',0),res:ix('承認結果',3),sub:ix('開始時間',4),uid:ix('ユーザーIDをスポンサー',8),nm:ix('スポンサー名',9),dp:ix('スポンサー部門',10),ap:ix('申請日',15),d0:ix('申請休暇開始日',16),pd:ix('有給の使用',17),d1:ix('休暇終了日',18),rs:ix('休暇理由',19)},out=[];
 for(let i=1;i<rows.length;i++){const r=rows[i];if(!r||!r[c.id]||!r[c.uid])continue;const d0=nd(r[c.d0]),d1=nd(r[c.d1])||d0;if(!d0)continue;
  const res=String(r[c.res]||''),pdv=String(r[c.pd]||'').trim(),sub=nd(r[c.sub])?String(r[c.sub]).slice(0,19):'',ap=nd(r[c.ap]);
@@ -263,7 +278,7 @@ for(let i=1;i<rows.length;i++){const r=rows[i];if(!r||!r[c.id]||!r[c.uid])contin
 return out}
 $('#lfile').onchange=async e=>{if(!confirm('「'+myName()+'」に取り込みます。よろしいですか？')){e.target.value='';return}const out=[];for(const f of e.target.files){try{const wb=XLSX.read(await f.arrayBuffer()),rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,defval:null}),L=parseLv(rows);
  L.forEach(r=>{const em=S.emps[r.u]=S.emps[r.u]||{name:'',dept:'',pos:'',miss:0,sal:0};if(r.name){em.imp=em.imp||r.name;if(!em.name)em.name=r.name}if(r.dept&&!em.dept)em.dept=r.dept;const j=S.lv.findIndex(x=>x.id===r.id);if(j>=0)S.lv[j]=r;else S.lv.push(r)});
- out.push(f.name+': '+L.length+'件の休暇申請を取込(承認済 '+L.filter(r=>r.ok).length+' / 承認待ち '+L.filter(r=>lvSt(r)==='pend').length+' / 却下・取消 '+L.filter(r=>!r.ok&&lvSt(r)!=='pend').length+')')}catch(x){out.push(f.name+': 失敗 '+x.message)}}
+ L.forEach(r=>{const m=lvChk(r);if(m)out.push('要確認: '+r.name+' '+r.d0+(r.d1!==r.d0?'〜'+r.d1:'')+' '+m)});out.push(f.name+': '+L.length+'件の休暇申請を取込(承認済 '+L.filter(r=>r.ok).length+' / 承認待ち '+L.filter(r=>lvSt(r)==='pend').length+' / 却下・取消 '+L.filter(r=>!r.ok&&lvSt(r)!=='pend').length+')')}catch(x){out.push(f.name+': 失敗 '+x.message)}}
 save();render();$('#llog').innerHTML=out.map(esc).join('<br>')+'<br><a href="#" onclick="go(\'plv\');return false" style="color:var(--pri);font-weight:600">→ 有給管理を見る</a>'};
 const tenure=j=>{if(!j)return '—';const [jy,jm,jd]=j.split('-').map(Number),[ty,tm2,td]=today.split('-').map(Number),m=(ty-jy)*12+(tm2-jm)-(td<jd?1:0);return m<0?'入社前':Math.floor(m/12)+'年'+(m%12)+'ヶ月'};
 const SRCL={own:'自分の有給',co:'会社付与',none:'消化しない'};
@@ -291,7 +306,7 @@ function plDetail(u){const e=S.emps[u],c=plCalc(u,today),T=(h,b)=>`<div class="w
  opt=(cur)=>['own','co','none'].map(v=>`<option value="${v}"${cur===v?' selected':''}>${SRCL[v]}</option>`).join('');
  const gh=c.G.map(g=>`<tr><td>${g.d}</td><td><span class="tg ${g.kind==='法定'?'ok':g.kind==='会社付与'?'hw':''}">${g.kind}</span></td><td>${g.kind==='法定'?`<input class="ed pg" type="number" step="0.5" min="0" style="width:64px" value="${g.n}" data-k="${g.k}" data-s="${g.std}" data-d="${g.d}">`:fd(g.n)}</td><td>${g.exp}</td><td>${fd(g.used)}</td><td>${fd(g.rem)}</td><td class="l">${g.exp<=today?(g.rem>0?'時効 '+fd(g.rem)+'日 ':'失効 '):''}${g.adj?esc(g.memo||'')+` <button class="btn g sm ed pdel" data-i="${g.i}">削除</button>`:('法定'+g.std+'日'+(g.n!==g.std?'(変更あり)':''))}</td></tr>`).join('')||'<tr><td colspan="7" class="l">付与はまだありません(法定付与は入社日の6ヶ月後。入社日は設定で入力)</td></tr>';
  const uh=c.U.map(x=>{const def=x.src==='一斉有給'?(e.bs||'own'):'own';return `<tr><td>${x.d}</td><td>${fd(x.n)}</td><td>${x.src}${x.d>today?'(予定)':''}</td><td>${x.k?`<select class="ed us" data-k="${x.k}" data-d="${x.d}" data-def="${def}">${opt(x.pool)}</select>`:SRCL[x.pool]}</td><td>${x.lv?esc((x.lv.sub||'').slice(0,16)||x.lv.ap||''):''}</td><td class="l">${esc(x.lv?x.lv.reason:x.memo||'')}${x.short>0?` <span class="tg ab">${SRCL[x.pool]}の付与なし ${fd(x.short)}日</span>`:''}${x.src==='調整'?` <button class="btn g sm ed pdel" data-i="${x.i}">削除</button>`:''}</td></tr>`}).join('')||'<tr><td colspan="6" class="l">取得はありません</td></tr>';
- const rl=S.lv.filter(r=>r.u===u).sort((a,b)=>b.d0.localeCompare(a.d0)).map(r=>`<tr><td>${r.d0}${r.d1!==r.d0?'〜'+r.d1.slice(5):''}</td><td>${r.paid?'使用':'使用しない'}</td><td>${(r.sub||'').slice(0,16)}</td><td>${r.ap||''}</td><td>${r.late?'<span class="tg hw">事後</span>':''}</td><td>${r.ok?'承認済':`<span class="tg ${lvSt(r)==='pend'?'hw':'ab'}">${LVST[lvSt(r)]}</span>`}</td><td class="l">${esc(r.reason||'')}</td></tr>`).join('')||'<tr><td colspan="7" class="l">休暇申請はありません</td></tr>';
+ const rl=S.lv.filter(r=>r.u===u).sort((a,b)=>b.d0.localeCompare(a.d0)).map(r=>`<tr><td>${r.d0}${r.d1!==r.d0?'〜'+r.d1.slice(5):''}</td><td>${r.paid?'使用':'使用しない'}</td><td>${(r.sub||'').slice(0,16)}</td><td>${r.ap||''}</td><td>${r.late?'<span class="tg hw">事後</span>':''}</td><td>${r.ok?'承認済':`<span class="tg ${lvSt(r)==='pend'?'hw':'ab'}">${LVST[lvSt(r)]}</span>`}</td><td class="l">${esc(r.reason||'')}${lvChk(r)?` <span class="tg hw">${esc(lvChk(r))}</span>`:''}</td></tr>`).join('')||'<tr><td colspan="7" class="l">休暇申請はありません</td></tr>';
  const H3=t=>`<h3 style="font-size:13px;color:var(--mute)">${t}</h3>`;
  return `<h2>${esc(nm(u))} の有給　<small>自分の有給 残 ${fd(c.bal)}日${c.coN?' / 会社付与 残 '+fd(c.balCo)+'日':''}${c.sched?' / 取得予定 '+fd(c.sched)+'日':''}</small></h2>
 <div class="row" style="margin-bottom:10px">一斉有給の消化元 <select class="ed bsd" data-u="${u}">${opt(e.bs||'own')}</select><small>この社員について、会社の一斉有給の日を、どの有給から消化するかを決めます。</small></div>
@@ -451,7 +466,7 @@ const ruleText=x=>String(x).replace(/直前出勤|掃除遅刻/g,m=>(m==='直前
 function render(){
 clean(S);
 LVP={};S.lv.forEach(r=>{if(!r.ok)eachD(r.d0,r.d1,d=>{(LVP[r.u+'|'+d]=LVP[r.u+'|'+d]||[]).push(r)})});
-LVI={};S.lv.forEach(r=>{if(!r.ok)return;eachD(r.d0,r.d1,d=>{const k=r.u+'|'+d;if(!LVI[k]||(r.paid&&!LVI[k].paid))LVI[k]=r})});
+LVI={};S.lv.forEach(r=>{if(!r.ok||r.unk)return;eachD(r.d0,r.d1,d=>{const k=r.u+'|'+d;if(!LVI[k]||(r.paid&&!LVI[k].paid))LVI[k]=r})});
 LI={};visLog().forEach(l=>{(LI[l.u+'|'+l.dt]=LI[l.u+'|'+l.dt]||[]).push(l)});
 plist('hol','#hl');plist('bulk','#bl');$('#wk').innerHTML=WD.split('').map((c,i)=>`<label style="margin-right:12px"><input type=checkbox ${S.wk.includes(i)?'checked':''} onchange="togW(${i},this.checked)">${c}</label>`).join('');
 coBar();$('#c_name').onchange=e=>{S.cfg.coName=e.target.value.trim();save();render()};
@@ -501,16 +516,16 @@ const mm=ym.slice(2);Object.values(S.raw).filter(r=>(!du||String(r[4])===du)&&St
 
 // ホーム
 {const EL2=emps().filter(u=>!S.emps[u].nopunch),TL=[];
-EL2.forEach(u=>{for(let d=1;d<=dim();d++){const dt=ym+'-'+pad(d),i=info(u,dt),t=[];if(i.mc)t.push('打刻漏れ');if(i.fw&&!i.ck)t.push('外勤');if((i.ex||i.mlx||i.nx)&&!(S.ph[u+'|'+dt]||[]).length)t.push('遅延証');if(i.t==='abs'&&!i.np)t.push('欠勤');if(i.rqNeed&&!i.rq)t.push('申請');if((i.lvp||[]).some(r=>lvSt(r)==='pend'))t.push('承認待ち');if(t.length)TL.push({u,dt,t,i})}});
+EL2.forEach(u=>{for(let d=1;d<=dim();d++){const dt=ym+'-'+pad(d),i=info(u,dt),t=[];if(i.mc)t.push('打刻漏れ');if(i.fw&&!i.ck)t.push('外勤');if((i.ex||i.mlx||i.nx)&&!(S.ph[u+'|'+dt]||[]).length)t.push('遅延証');if(i.t==='abs'&&!i.np)t.push('欠勤');if(i.rqNeed&&!i.rq)t.push('申請');if((i.lvp||[]).some(r=>lvSt(r)==='pend'))t.push('承認待ち');if(S.lv.some(r=>r.u===u&&r.d0<=dt&&dt<=r.d1&&dt===(r.d0>ym+'-01'?r.d0:ym+'-01')&&lvChk(r)))t.push('申請確認');if(t.length)TL.push({u,dt,t,i})}});
 const cnt=k=>TL.filter(x=>x.t.includes(k)).length,SS=EL2.map(sumOf),sm=f=>SS.reduce((a,x)=>a+x[f],0);
 const ds=Object.keys(S.days).filter(k=>k.split('|')[1].startsWith(ym)).map(k=>k.split('|')[1]).sort(),nosal=EL2.filter(u=>!(S.emps[u].sal>0)).length;
 $('#hh').textContent=ym.replace('-','年')+'月の状況';
 const K2=(l,v,w)=>`<div class="${w?'w':''}"><span>${l}</span><b>${v}</b></div>`;
 $('#hk').innerHTML=EL2.length?K2('打刻対象',EL2.length+'人')+K2('取込データ',ds.length?ds[0].slice(5).replace('-','/')+'〜'+ds[ds.length-1].slice(5).replace('-','/'):'なし')+K2('要対応',TL.length+'件',TL.length>0)+K2('直前出勤',sm('nr')+'回',sm('nr')>0)+K2('欠勤',sm('ab')+'日',sm('ab')>0)+K2('外勤',sm('fw')+'日')+K2('遅延証',sm('dl')+'回')+K2('残業(時間外)計',hm(sm('ot')))+(nosal?K2('月給未設定',nosal+'人',true):''):'';
-const TY=[['all','すべて'],['打刻漏れ','打刻漏れ'],['外勤','外勤未確認'],['遅延証','遅延証の写真なし'],['申請','申請未確認'],['承認待ち','休暇申請の承認待ち'],['欠勤','欠勤']];
+const TY=[['all','すべて'],['打刻漏れ','打刻漏れ'],['外勤','外勤未確認'],['遅延証','遅延証の写真なし'],['申請','申請未確認'],['承認待ち','休暇申請の承認待ち'],['申請確認','休暇申請の内容確認'],['欠勤','欠勤']];
 $('#hp').innerHTML=TY.map(([k,l])=>`<button class="btn g${HF===k?' on':''}" data-f="${k}">${l} <b>${k==='all'?TL.length:cnt(k)}</b></button>`).join('');
 document.querySelectorAll('#hp button').forEach(b=>b.onclick=()=>{HF=b.dataset.f;render()});
-const LBL={'打刻漏れ':'<span class="tg ab">打刻漏れ</span>','外勤':'<span class="tg hw">外勤未確認</span>','遅延証':'<span class="tg" style="background:#e6dcff;color:#5b34c9">遅延証の写真なし</span>','欠勤':'<span class="tg ab">欠勤</span>','承認待ち':'<span class="tg" style="background:#e6dcff;color:#5b34c9">休暇申請 承認待ち</span>','申請':'<span class="tg" style="background:#e0ecff;color:#2a5bd7">申請未確認</span>'};
+const LBL={'申請確認':'<span class="tg hw">休暇申請の内容確認</span>','打刻漏れ':'<span class="tg ab">打刻漏れ</span>','外勤':'<span class="tg hw">外勤未確認</span>','遅延証':'<span class="tg" style="background:#e6dcff;color:#5b34c9">遅延証の写真なし</span>','欠勤':'<span class="tg ab">欠勤</span>','承認待ち':'<span class="tg" style="background:#e6dcff;color:#5b34c9">休暇申請 承認待ち</span>','申請':'<span class="tg" style="background:#e0ecff;color:#2a5bd7">申請未確認</span>'};
 const RW=TL.filter(x=>HF==='all'||x.t.includes(HF));
 $('#ht').innerHTML=RW.length?'<tr><th>日付</th><th class=l>社員</th><th class=l>内容</th><th>出勤</th><th>退勤</th><th></th></tr>'+RW.map(x=>`<tr class="row todo" onclick="edit('${x.u}','${x.dt}')"><td>${x.dt.slice(5).replace('-','/')}(${WD[new Date(x.dt).getDay()]})</td><td>${esc(nm(x.u))}</td><td>${x.t.map(k=>LBL[k]).join(' ')}${x.i.fw?' <span class="ch" style="margin:0">外勤</span>':''}</td><td>${x.i.i1||'--'}</td><td>${x.i.o1||'--'}</td><td class="go">開く ›</td></tr>`).join(''):`<tr><td class="empty" style="border:0">${EL2.length?(HF==='all'?'要対応はありません。確認はすべて完了しています。':'該当する項目はありません。'):'この月のデータがありません。「取込」からxlsxを取り込んでください。'}</td></tr>`;}
 // 設定のサブメニュー
