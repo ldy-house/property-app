@@ -2174,7 +2174,7 @@ function psHtml(p){
   const box='style="margin:8px 0;padding:8px 10px;border:1px dashed var(--border);border-radius:6px;"',bt='style="font-size:10px;font-weight:700;color:var(--navy);margin-bottom:6px;"';
   return `
   <div class="fg">
-    <div class="fr"><label>精算の周期</label><select id="${p}-s-cycle" onchange="document.getElementById('${p}-s-months-wrap').style.display=this.value==='custom'?'':'none'"><option value="">未設定</option><option value="monthly">毎月</option><option value="quarterly">四半期ごと</option><option value="semi">半年ごと</option><option value="annual">年1回</option><option value="custom">月数を指定</option><option value="adhoc">随時（オーナーによる）</option></select><div id="${p}-s-months-wrap" style="display:none;margin-top:4px;"><input id="${p}-s-months" type="number" min="1" max="120" step="1" style="width:80px;"/> か月ごと</div></div>
+    <div class="fr"><label>精算の周期</label><select id="${p}-s-cycle" onchange="document.getElementById('${p}-s-months-wrap').style.display=this.value==='custom'?'':'none'"><option value="">未設定</option><option value="monthly">毎月</option><option value="m2">2ヶ月ごと</option><option value="quarterly">3ヶ月ごと</option><option value="custom">月数を指定</option><option value="adhoc">随時（オーナーによる）</option></select><div id="${p}-s-months-wrap" style="display:none;margin-top:4px;"><input id="${p}-s-months" type="number" min="1" max="120" step="1" style="width:80px;"/> か月ごと</div></div>
     <div class="fr"><label>精算・送金のルール（メモ）</label><input id="${p}-s-note"/></div>
   </div>
   <div class="hint" style="margin:2px 0 8px;">送金日は毎月15日固定です。</div>
@@ -2228,7 +2228,7 @@ window.psDelBank=function(p,i){if(!confirm('この口座の記録を削除しま
 function psLoad(p,st){
   st=st||{};
   const sv=(id,v)=>{const el=document.getElementById(p+'-'+id);if(el)el.value=(v===0?'0':(v==null?'':v));};
-  const cm=/^m(\d+)$/.exec(st.settleCycle||'');sv('s-cycle',cm?'custom':(st.settleCycle||''));sv('s-months',cm?cm[1]:'');document.getElementById(p+'-s-months-wrap').style.display=cm?'':'none';sv('s-note',st.settleNote||'');sv('s-xfer',st.xferFee);
+  const [cs,cn]=cycForm(st.settleCycle);sv('s-cycle',cs);sv('s-months',cn);document.getElementById(p+'-s-months-wrap').style.display=cs==='custom'?'':'none';sv('s-note',st.settleNote||'');sv('s-xfer',st.xferFee);
   sv('s-calc',st.feeCalc||'rate');sv('s-rate',st.feeRate);sv('s-min',st.feeMin);sv('s-tax',st.feeTax2||'incl');
   sv('cashflow',st.cashflow||'');sv('s-memo',st.opsMemo||'');
   bankHist[p]=JSON.parse(JSON.stringify(st.ownerBankHist||[]));
@@ -4637,7 +4637,7 @@ const LGC=[['rent','家賃入金','in'],['kanri','管理費・共益費入金','
 const LGN=Object.fromEntries(LGC.map(c=>[c[0],c[1]]));
 const LGDIR=Object.fromEntries(LGC.map(c=>[c[0],c[2]]));
 const LGHINT={in:'「入金」に金額を入れます。',out:'「出金」に金額を入れます。',fee:'「自社収益」に金額を入れます（オーナーの残高から差し引かれます）。',mix:'実際に払った額を「出金」、オーナーに請求する額を「自社収益」に入れます。'};
-const CYC={monthly:['毎月',1],quarterly:['四半期ごと',3],semi:['半年ごと',6],annual:['年1回',12],adhoc:['随時',0]};
+const CYC={monthly:['毎月',1],quarterly:['3ヶ月ごと',3],semi:['半年ごと',6],annual:['年1回',12],adhoc:['随時',0]};
 const yen0=n=>Number(n||0).toLocaleString();
 const todayJ=()=>new Date(Date.now()+9*36e5).toISOString().slice(0,10);
 const lgNet=e=>(+e.inAmt||0)-(+e.outAmt||0)-(+e.feeAmt||0);
@@ -4657,8 +4657,10 @@ const CO_INFO={
 };
 function lgAddM(iso,m){const [y,mo,d]=iso.split('-').map(Number);const t=new Date(Date.UTC(y,mo-1+m,1));const last=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();t.setUTCDate(Math.min(d,last));return t.toISOString().slice(0,10);}
 // 月数指定の周期は 'm2'（2か月ごと）の形で保存する
-function cycOf(v){const m=/^m(\d+)$/.exec(v||'');return m?[m[1]+'か月ごと',+m[1]]:CYC[v];}
+function cycOf(v){const m=/^m(\d+)$/.exec(v||'');return m?[m[1]+'ヶ月ごと',+m[1]]:CYC[v];}
 function cycValue(sel,n){if(sel!=='custom')return sel;const m=Math.min(120,Math.floor(+n));return m>=1?'m'+m:'';}
+// 保存値を画面の選択肢に戻す（以前の「半年ごと」「年1回」は月数指定の6・12にする）
+function cycForm(v){v={semi:'m6',annual:'m12',m1:'monthly',m3:'quarterly'}[v]||v||'';const m=/^m(\d+)$/.exec(v);return m&&v!=='m2'?['custom',m[1]]:[v,''];}
 function lgNext(b,last){const c=cycOf(b.settleCycle);if(!c||!c[1]||!last||!last.to)return '';return lgAddM(last.to,c[1]);}
 function lgCatOptions(sel,withAll){return (withAll?'<option value="">種別：すべて</option>':'')+LGC.map(c=>'<option value="'+c[0]+'"'+(c[0]===sel?' selected':'')+'>'+esc(c[1])+'</option>').join('');}
 document.getElementById('lgm-cat').innerHTML=lgCatOptions('rent',false);
