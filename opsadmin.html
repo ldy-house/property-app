@@ -2174,7 +2174,7 @@ function psHtml(p){
   const box='style="margin:8px 0;padding:8px 10px;border:1px dashed var(--border);border-radius:6px;"',bt='style="font-size:10px;font-weight:700;color:var(--navy);margin-bottom:6px;"';
   return `
   <div class="fg">
-    <div class="fr"><label>精算の周期</label><select id="${p}-s-cycle"><option value="">未設定</option><option value="monthly">毎月</option><option value="quarterly">四半期ごと</option><option value="semi">半年ごと</option><option value="annual">年1回</option><option value="adhoc">随時（オーナーによる）</option></select></div>
+    <div class="fr"><label>精算の周期</label><select id="${p}-s-cycle" onchange="document.getElementById('${p}-s-months-wrap').style.display=this.value==='custom'?'':'none'"><option value="">未設定</option><option value="monthly">毎月</option><option value="quarterly">四半期ごと</option><option value="semi">半年ごと</option><option value="annual">年1回</option><option value="custom">月数を指定</option><option value="adhoc">随時（オーナーによる）</option></select><div id="${p}-s-months-wrap" style="display:none;margin-top:4px;"><input id="${p}-s-months" type="number" min="1" max="120" step="1" style="width:80px;"/> か月ごと</div></div>
     <div class="fr"><label>精算・送金のルール（メモ）</label><input id="${p}-s-note"/></div>
   </div>
   <div class="hint" style="margin:2px 0 8px;">送金日は毎月15日固定です。</div>
@@ -2228,7 +2228,7 @@ window.psDelBank=function(p,i){if(!confirm('この口座の記録を削除しま
 function psLoad(p,st){
   st=st||{};
   const sv=(id,v)=>{const el=document.getElementById(p+'-'+id);if(el)el.value=(v===0?'0':(v==null?'':v));};
-  sv('s-cycle',st.settleCycle||'');sv('s-note',st.settleNote||'');sv('s-xfer',st.xferFee);
+  const cm=/^m(\d+)$/.exec(st.settleCycle||'');sv('s-cycle',cm?'custom':(st.settleCycle||''));sv('s-months',cm?cm[1]:'');document.getElementById(p+'-s-months-wrap').style.display=cm?'':'none';sv('s-note',st.settleNote||'');sv('s-xfer',st.xferFee);
   sv('s-calc',st.feeCalc||'rate');sv('s-rate',st.feeRate);sv('s-min',st.feeMin);sv('s-tax',st.feeTax2||'incl');
   sv('cashflow',st.cashflow||'');sv('s-memo',st.opsMemo||'');
   bankHist[p]=JSON.parse(JSON.stringify(st.ownerBankHist||[]));
@@ -2240,7 +2240,7 @@ function psRead(p){
   const calc=v('s-calc')||'rate',rate=numOrFloat(v('s-rate')),min=numOrNull(v('s-min')),tax=v('s-tax')||'incl';
   let fee='精算時に手入力';
   if(calc!=='manual'){fee=(rate!=null?'入金額の'+rate+'％':'')+(min!=null?(rate!=null?'（最低'+min.toLocaleString()+'円）':'最低'+min.toLocaleString()+'円'):'');}
-  return {settleCycle:v('s-cycle'),settleNote:v('s-note').trim(),xferFee:numOrNull(v('s-xfer')),feeCalc:calc,feeRate:rate,feeMin:min,feeBase:'rent_kanri',feeTax2:tax,
+  return {settleCycle:cycValue(v('s-cycle'),v('s-months')),settleNote:v('s-note').trim(),xferFee:numOrNull(v('s-xfer')),feeCalc:calc,feeRate:rate,feeMin:min,feeBase:'rent_kanri',feeTax2:tax,
     cashflow:v('cashflow'),opsMemo:v('s-memo').trim(),ownerBank:hist.length?hist[hist.length-1].bank:'',ownerBankHist:hist,fee:fee,feeTax:tax==='excl'?'税別':'税込'};
 }
 async function psPropagate(id,obj){
@@ -2266,7 +2266,7 @@ function bankHistHtml(b){
 }
 function psViewRows(b){
   const r=(l,v)=>(v===''||v==null)?'':'<div class="kn-row"><span class="kn-lbl">'+l+'</span><span class="kn-val">'+v+'</span></div>';
-  const cyc=(CYC[b.settleCycle]||[''])[0];
+  const cyc=(cycOf(b.settleCycle)||[''])[0];
   return r('精算の周期',cyc?esc(cyc)+(b.settleNote?'（'+esc(b.settleNote)+'）':''):'')+r('振込手数料',(b.xferFee!=null&&b.xferFee!=='')?yen(b.xferFee):'')+
     (b.feeMin!=null?r('管理費の最低額',yen(b.feeMin)):'')+
     (b.opsMemo?'<div class="kn-row full"><span class="kn-lbl">精算の備考</span><span class="kn-val" style="white-space:pre-wrap;">'+esc(b.opsMemo)+'</span></div>':'');
@@ -4656,7 +4656,10 @@ const CO_INFO={
   MK:{name:'M&K corporation',zip:'',addr:'',tel:'',fax:''}
 };
 function lgAddM(iso,m){const [y,mo,d]=iso.split('-').map(Number);const t=new Date(Date.UTC(y,mo-1+m,1));const last=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,0)).getUTCDate();t.setUTCDate(Math.min(d,last));return t.toISOString().slice(0,10);}
-function lgNext(b,last){const c=CYC[b.settleCycle];if(!c||!c[1]||!last||!last.to)return '';return lgAddM(last.to,c[1]);}
+// 月数指定の周期は 'm2'（2か月ごと）の形で保存する
+function cycOf(v){const m=/^m(\d+)$/.exec(v||'');return m?[m[1]+'か月ごと',+m[1]]:CYC[v];}
+function cycValue(sel,n){if(sel!=='custom')return sel;const m=Math.min(120,Math.floor(+n));return m>=1?'m'+m:'';}
+function lgNext(b,last){const c=cycOf(b.settleCycle);if(!c||!c[1]||!last||!last.to)return '';return lgAddM(last.to,c[1]);}
 function lgCatOptions(sel,withAll){return (withAll?'<option value="">種別：すべて</option>':'')+LGC.map(c=>'<option value="'+c[0]+'"'+(c[0]===sel?' selected':'')+'>'+esc(c[1])+'</option>').join('');}
 document.getElementById('lgm-cat').innerHTML=lgCatOptions('rent',false);
 document.getElementById('lg-cat').innerHTML=lgCatOptions('',true);
@@ -4736,7 +4739,7 @@ function renderLgOver(){
   el.innerHTML='<table class="lg-table"><tr><th>オーナー</th><th>建物・施設</th><th>精算の周期</th><th>最終精算日</th><th>次回の目安</th><th class="n">預り金残高</th><th class="n">未精算の明細</th><th></th></tr>'+
     rows.map(r=>{const g=r.g,bid=g.blds[0].id;
       return '<tr class="row" onclick="openLedger(\''+bid+'\')"><td><b>'+esc(g.name)+'</b> <span class="rb-co '+esc(g.co)+'" style="margin-left:2px;">'+esc(g.co)+'</span></td>'+
-        '<td>'+esc(g.blds.map(b=>b.name||'').join('、'))+'</td><td>'+esc((CYC[r.set.settleCycle]||['未設定'])[0])+'</td>'+
+        '<td>'+esc(g.blds.map(b=>b.name||'').join('、'))+'</td><td>'+esc((cycOf(r.set.settleCycle)||['未設定'])[0])+'</td>'+
         '<td>'+(r.last?esc(r.last.to.replace(/-/g,'/')):'—')+'</td>'+
         '<td>'+(r.next?esc(r.next.replace(/-/g,'/'))+(r.due?' <span class="lg-badge due">精算の時期</span>':''):'—')+'</td>'+
         '<td class="n'+negCls(r.bal)+'">¥'+yen0(r.bal)+'</td><td class="n">'+r.open+'</td><td><button class="btn btn-sm btn-navy" onclick="event.stopPropagation();openLedger(\''+bid+'\')">台帳を開く</button></td></tr>';
@@ -4824,7 +4827,7 @@ function renderLgDetail(){
   const stls=rsl.filter(s=>g.ids.has(s.bldId)).sort((x,y)=>(y.to||'').localeCompare(x.to||'')),last=stls[0]||null;
   const set=ownerSettings(g),next=lgNext(set,last);
   document.getElementById('lg-head').innerHTML='<button class="btn btn-sm" onclick="lgBack()">← オーナー一覧</button><b style="font-size:15px;color:var(--navy);">'+esc(g.name)+'</b><span class="rb-co '+esc(g.co)+'">'+esc(g.co)+'</span>'+
-    '<span style="font-size:11px;color:var(--sub);">建物：'+esc(g.blds.map(b=>b.name||'').join('、'))+'　精算：'+esc((CYC[set.settleCycle]||['未設定'])[0])+(set.settleNote?'（'+esc(set.settleNote)+'）':'')+'　振込手数料：'+((+set.xferFee)?'¥'+yen0(set.xferFee):'なし')+(next?'　次回の目安：'+esc(next.replace(/-/g,'/')):'')+'</span>'+
+    '<span style="font-size:11px;color:var(--sub);">建物：'+esc(g.blds.map(b=>b.name||'').join('、'))+'　精算：'+esc((cycOf(set.settleCycle)||['未設定'])[0])+(set.settleNote?'（'+esc(set.settleNote)+'）':'')+'　振込手数料：'+((+set.xferFee)?'¥'+yen0(set.xferFee):'なし')+(next?'　次回の目安：'+esc(next.replace(/-/g,'/')):'')+'</span>'+
     '<span style="margin-left:auto;font-size:11px;color:var(--sub);">預り金残高</span><span class="lg-bal'+negCls(run)+'">¥'+yen0(run)+'</span>'+
     '<button class="btn btn-gold btn-sm" onclick="openLgEntry()">＋ 入出金を追加</button><button class="btn btn-navy btn-sm" onclick="openLgImp()">Excelから取込</button><button class="btn btn-navy btn-sm" onclick="openYj()">弥生出力</button><button class="btn btn-navy btn-sm" onclick="openLgStl()">精算する'+(open?'（未精算 '+open+'件）':'')+'</button><button class="btn btn-navy btn-sm" onclick="openInv()">管理料の請求書</button><button class="btn btn-sm" onclick="openLgSettings()">精算の設定</button>';
   const fb=document.getElementById('lg-bld').value,fu=document.getElementById('lg-unit').value,fc=document.getElementById('lg-cat').value,ff=document.getElementById('lg-from').value,ft=document.getElementById('lg-to').value,fo=document.getElementById('lg-unsettled').checked;
@@ -4901,18 +4904,14 @@ function limAcctFill(){const b=findBld(dv('lim-bld'));acctSelFill('lim-acct',b?c
 window.lgCpTouch=function(){lgCpDirty=true;};
 const lgCpDef=c=>LGDIR[c]==='fee'?'売上高':(c==='xfer_fee'?'支払手数料':CP_POOL);
 // 月別推移（管理費・賃料）：想定額と入金額
-const lgTrendClamp=v=>Math.min(120,Math.max(1,Math.floor(+v)||12));
-let lgTrendN=12;try{lgTrendN=lgTrendClamp(localStorage.getItem('lgTrendMonths'));}catch(e){}
-window.lgSetTrendMonths=function(v){lgTrendN=lgTrendClamp(v);try{localStorage.setItem('lgTrendMonths',lgTrendN);}catch(e){}renderLedger();};
 function lgTrendHtml(g,fb){
   const bs=g.blds.filter(b=>!fb||b.id===fb),us=bs.flatMap(b=>unitsOfAny(b.id)),es=rl.filter(e=>bs.some(b=>b.id===e.bldId));
-  const ms=[],t=new Date();for(let i=lgTrendN-1;i>=0;i--){const x=new Date(t.getFullYear(),t.getMonth()-i,1);ms.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'));}
+  const ms=[],t=new Date();for(let i=11;i>=0;i--){const x=new Date(t.getFullYear(),t.getMonth()-i,1);ms.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'));}
   const sum=(c,m)=>es.filter(e=>e.cat===c&&e.month===m).reduce((a,e)=>a+(+e.inAmt||0),0);
   const rows=ms.map(m=>{let er=0,ek=0;us.forEach(u=>{if(unitActive(u,m)){const x=unitExpected(u,m);er+=x.rent;ek+=x.kanri;}});return {m,er,ek,ar:sum('rent',m),ak:sum('kanri',m)};});
   const n=v=>v?yen0(v):'';
   return '<details open style="margin-top:14px;"><summary style="cursor:pointer;font-weight:700;color:var(--navy);font-size:12px;">月別推移（合計・管理費・賃料）　'+esc(bs.map(b=>b.name||'').join('、'))+'</summary>'+
    '<div style="font-size:10px;color:var(--sub);margin:4px 0;">想定額＝現在の契約状況と賃料改定履歴から計算。入金＝台帳の「対象月」ごとの入金額。建物で絞ると、その建物だけの推移になります。</div>'+
-   '<div style="font-size:12px;margin:6px 0;"><label>表示する月数 <input type="number" min="1" max="120" step="1" value="'+lgTrendN+'" onchange="lgSetTrendMonths(this.value)" style="width:70px;"/></label> か月（今月まで・1〜120）</div>'+
    '<div style="overflow-x:auto;"><table class="lg-table" style="min-width:860px;"><tr><th>月</th><th class="n">合計（想定）</th><th class="n">合計（入金）</th><th class="n">差額</th><th class="n">管理費（想定）</th><th class="n">管理費（入金）</th><th class="n">差額</th><th class="n">賃料（想定）</th><th class="n">賃料（入金）</th><th class="n">差額</th></tr>'+
    rows.map(r=>'<tr><td>'+esc(r.m.replace('-','/'))+'</td><td class="n">'+n(r.er+r.ek)+'</td><td class="n">'+n(r.ar+r.ak)+'</td><td class="n'+negCls(r.ar+r.ak-r.er-r.ek)+'">'+((r.er||r.ek||r.ar||r.ak)?yen0(r.ar+r.ak-r.er-r.ek):'')+'</td><td class="n">'+n(r.ek)+'</td><td class="n">'+n(r.ak)+'</td><td class="n'+negCls(r.ak-r.ek)+'">'+((r.ek||r.ak)?yen0(r.ak-r.ek):'')+'</td><td class="n">'+n(r.er)+'</td><td class="n">'+n(r.ar)+'</td><td class="n'+negCls(r.ar-r.er)+'">'+((r.er||r.ar)?yen0(r.ar-r.er):'')+'</td></tr>').join('')+'</table></div></details>';
 }
