@@ -4901,14 +4901,18 @@ function limAcctFill(){const b=findBld(dv('lim-bld'));acctSelFill('lim-acct',b?c
 window.lgCpTouch=function(){lgCpDirty=true;};
 const lgCpDef=c=>LGDIR[c]==='fee'?'売上高':(c==='xfer_fee'?'支払手数料':CP_POOL);
 // 月別推移（管理費・賃料）：想定額と入金額
+const lgTrendClamp=v=>Math.min(120,Math.max(1,Math.floor(+v)||12));
+let lgTrendN=12;try{lgTrendN=lgTrendClamp(localStorage.getItem('lgTrendMonths'));}catch(e){}
+window.lgSetTrendMonths=function(v){lgTrendN=lgTrendClamp(v);try{localStorage.setItem('lgTrendMonths',lgTrendN);}catch(e){}renderLedger();};
 function lgTrendHtml(g,fb){
   const bs=g.blds.filter(b=>!fb||b.id===fb),us=bs.flatMap(b=>unitsOfAny(b.id)),es=rl.filter(e=>bs.some(b=>b.id===e.bldId));
-  const ms=[],t=new Date();for(let i=11;i>=0;i--){const x=new Date(t.getFullYear(),t.getMonth()-i,1);ms.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'));}
+  const ms=[],t=new Date();for(let i=lgTrendN-1;i>=0;i--){const x=new Date(t.getFullYear(),t.getMonth()-i,1);ms.push(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0'));}
   const sum=(c,m)=>es.filter(e=>e.cat===c&&e.month===m).reduce((a,e)=>a+(+e.inAmt||0),0);
   const rows=ms.map(m=>{let er=0,ek=0;us.forEach(u=>{if(unitActive(u,m)){const x=unitExpected(u,m);er+=x.rent;ek+=x.kanri;}});return {m,er,ek,ar:sum('rent',m),ak:sum('kanri',m)};});
   const n=v=>v?yen0(v):'';
   return '<details open style="margin-top:14px;"><summary style="cursor:pointer;font-weight:700;color:var(--navy);font-size:12px;">月別推移（合計・管理費・賃料）　'+esc(bs.map(b=>b.name||'').join('、'))+'</summary>'+
    '<div style="font-size:10px;color:var(--sub);margin:4px 0;">想定額＝現在の契約状況と賃料改定履歴から計算。入金＝台帳の「対象月」ごとの入金額。建物で絞ると、その建物だけの推移になります。</div>'+
+   '<div style="font-size:12px;margin:6px 0;"><label>表示する月数 <input type="number" min="1" max="120" step="1" value="'+lgTrendN+'" onchange="lgSetTrendMonths(this.value)" style="width:70px;"/></label> か月（今月まで・1〜120）</div>'+
    '<div style="overflow-x:auto;"><table class="lg-table" style="min-width:860px;"><tr><th>月</th><th class="n">合計（想定）</th><th class="n">合計（入金）</th><th class="n">差額</th><th class="n">管理費（想定）</th><th class="n">管理費（入金）</th><th class="n">差額</th><th class="n">賃料（想定）</th><th class="n">賃料（入金）</th><th class="n">差額</th></tr>'+
    rows.map(r=>'<tr><td>'+esc(r.m.replace('-','/'))+'</td><td class="n">'+n(r.er+r.ek)+'</td><td class="n">'+n(r.ar+r.ak)+'</td><td class="n'+negCls(r.ar+r.ak-r.er-r.ek)+'">'+((r.er||r.ek||r.ar||r.ak)?yen0(r.ar+r.ak-r.er-r.ek):'')+'</td><td class="n">'+n(r.ek)+'</td><td class="n">'+n(r.ak)+'</td><td class="n'+negCls(r.ak-r.ek)+'">'+((r.ek||r.ak)?yen0(r.ak-r.ek):'')+'</td><td class="n">'+n(r.er)+'</td><td class="n">'+n(r.ar)+'</td><td class="n'+negCls(r.ar-r.er)+'">'+((r.er||r.ar)?yen0(r.ar-r.er):'')+'</td></tr>').join('')+'</table></div></details>';
 }
